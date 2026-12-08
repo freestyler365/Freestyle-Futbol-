@@ -69,7 +69,7 @@ for i in range(N):
         acc += np.asarray(fr, np.float32)
     frame = base.copy()
     frame[region[1]:region[3], region[0]:region[2]] = acc/SUB
-    frame[0:6] = frame[6]; frame[-6:] = frame[-7]
-    CANVAS[TOP:TOP+H] = frame
+    # solo cambia la zona del balón; el resto del lienzo es fijo
+    CANVAS[TOP+200:TOP+H-200] = frame[200:H-200]
     ff.stdin.write(np.clip(CANVAS, 0, 255).astype(np.uint8).tobytes())
 ff.stdin.close(); ff.wait()
