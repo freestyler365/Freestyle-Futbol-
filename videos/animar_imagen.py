@@ -1,11 +1,11 @@
-# Anima SOLO el balón: rebota (toques de freestyle) y gira, con desenfoque de movimiento.
+# Anima SOLO el balón: gira en su sitio, con desenfoque de movimiento.
 import sys, math, subprocess
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 src = Image.open(sys.argv[1]).convert('RGB'); out = sys.argv[2]
 A = np.asarray(src, np.float32); H, W = A.shape[:2]
 BX, BY, BR = 586, 757, 104           # centro y radio del balón (con su borde negro)
-FPS, SECS, JUGGLES, HJ = 30, 6, 5, 60  # 5 toques en 6 s, sube 60 px
+FPS, SECS, HJ = 30, 6, 0             # sin bote: solo gira
 N = FPS*SECS; SUB = 6                  # sub-muestras para motion blur
 
 def disc(cx, cy, r, blur, size=(W, H)):
@@ -45,11 +45,8 @@ def sprite(angle, sx=1.0, sy=1.0):
 
 def state(t):
     """t en [0,1) del loop -> (dy, ángulo, squash x, squash y)"""
-    u = (t*JUGGLES) % 1.0
-    dy = -HJ*4*u*(1-u)                    # parábola (gravedad)
-    ang = 360*4*t                          # 4 vueltas exactas por loop (sin salto)
-    k = math.exp(-((min(u, 1-u))/0.035)**2)  # aplastamiento en el toque
-    return dy, ang, 1+0.05*k, 1-0.05*k
+    ang = 360*3*t                          # 3 vueltas exactas por loop (sin salto)
+    return 0.0, ang, 1.0, 1.0
 
 base = np.asarray(plate, np.float32)
 ff = subprocess.Popen(['ffmpeg', '-y', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', f'{W}x{H}', '-r', str(FPS), '-i', '-',
