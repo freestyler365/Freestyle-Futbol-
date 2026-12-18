@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Animador 3D de freestyle</title>
-<meta name="claude:search" content="Animador 3D en el navegador para tutoriales de freestyle y trucos de fútbol: balón, dos tenis y piso de baldosas que se animan con keyframes en una línea de tiempo. Trae trucos de ejemplo como la vuelta al mundo (ATW) por fuera y por dentro con dominadas controladas y el step over; se pueden mostrar piernas con forma humana hasta la cadera (silueta, short o pantalón) que esquivan el balón, cámaras frontal, lateral, desde arriba y vista del defensa, estela de la trayectoria, títulos rojos con contorno y grabación de video vertical u horizontal. Se parece a un editor de animación tipo Blender simplificado, para explicar un truco.">
+<meta name="claude:search" content="Animador 3D en el navegador para tutoriales de freestyle y trucos de fútbol: balón, dos tenis y piso de baldosas que se animan con keyframes en una línea de tiempo. Permite cargar un video de referencia encima o detrás de la escena para calcar el truco cuadro por cuadro. Trae trucos de ejemplo como la vuelta al mundo (ATW) por fuera y por dentro con dominadas controladas y el step over; se pueden mostrar piernas con forma humana hasta la cadera (silueta, short o pantalón) que esquivan el balón, cámaras frontal, lateral, desde arriba y vista del defensa, estela de la trayectoria, títulos rojos con contorno y grabación de video vertical u horizontal. Se parece a un editor de animación tipo Blender simplificado, para explicar un truco.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Anton&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -154,6 +154,22 @@ dialog video{width:100%;max-height:60vh;background:#000;border-radius:8px}
     </details>
 
     <details open>
+      <summary>Video de referencia</summary>
+      <p class="hint">Carga el video de tu truco para calcar el movimiento: pon la cámara en el mismo ángulo, mueve la línea de tiempo y acomoda balón y pies encima del video. Cada ajuste guarda un keyframe.</p>
+      <input type="file" id="vfile" accept="video/*" style="font-size:14px;width:100%">
+      <label class="l">Cómo se ve
+        <select id="vmode"><option value="over">Video encima, semitransparente</option><option value="under">Video de fondo y 3D encima</option><option value="off">Ocultar video</option></select>
+      </label>
+      <div class="f"><label for="vop">Transparencia</label><input type="range" id="vop" min="0.1" max="1" step="0.05"><output id="o-vop"></output></div>
+      <div class="f"><label for="voff">Inicio del video</label><input type="range" id="voff" min="0" max="10" step="0.01"><output id="o-voff"></output></div>
+      <div class="f"><label for="vrate">Velocidad del video</label><select id="vrate"><option value="1">Normal</option><option value="0.5">Está a 0.5× (lento)</option><option value="0.25">Está a 0.25× (súper lento)</option><option value="2">Está a 2×</option></select><span></span></div>
+      <div class="f"><label for="fov">Lente de cámara</label><input type="range" id="fov" min="15" max="75" step="1"><output id="o-fov"></output></div>
+      <label class="chk"><input type="checkbox" id="vflip"> Video en espejo</label>
+      <div class="g"><button id="vdur">Duración = video</button><button id="vclear">Quitar video</button></div>
+      <p class="hint" id="vinfo">Sin video cargado. El video no se guarda: vuelve a cargarlo al abrir la página.</p>
+    </details>
+
+    <details open>
       <summary>Exportar video</summary>
       <label class="l">Formato
         <select id="aspect"><option value="v">Vertical 9:16 (Reels, TikTok, Shorts)</option><option value="h">Horizontal 16:9 (YouTube)</option></select>
@@ -195,7 +211,7 @@ dialog video{width:100%;max-height:60vh;background:#000;border-radius:8px}
 <script>
 {
 const $=id=>document.getElementById(id);
-const R=0.11, KEY='fs3d-project-v3', D2R=Math.PI/180;
+const R=0.11, KEY='fs3d-project-v4', D2R=Math.PI/180;
 const OBJ=[{id:'ball',name:'Balón'},{id:'left',name:'Pie izquierdo'},{id:'right',name:'Pie derecho'}];
 const CAMS=[
   {id:'side',name:'Lateral',pos:[3.0,0.6,0],look:[0,0.5,0]},
@@ -222,45 +238,49 @@ const DEMO={dur:3,
     right:[k(0,[0.16,0,-0.16]),k(1.2,[0.15,0,-0.1]),k(1.6,[0.16,0.16,0.1],[-25,-10,15]),k(2.0,[-0.05,0.06,0.36],[-40,0,0]),k(2.6,[-0.3,0,0.72],[-25,0,0]),k(3,[-0.3,0.04,0.98],[-15,0,0])]
   },
   title:'Dragon Step Over',sub:'@freestyle',label:'Step over',anim:true,
-  cam:'side',spin:false,follow:true,trail:{ball:true,left:true,right:false},ghosts:6,gap:0.06,path:'grow',aspect:'v',loops:1,legs:false,pants:'#24242a',legStyle:'silueta'};
+  cam:'side',spin:false,follow:true,trail:{ball:true,left:true,right:false},ghosts:6,gap:0.06,path:'grow',aspect:'v',loops:1,legs:false,pants:'#24242a',legStyle:'silueta',vid:{mode:'over',op:0.5,off:0,rate:1,flip:false},fov:0};
 /* Vuelta al mundo (ATW), calcada de 6 fotos de cámara frontal baja. Balón en parábola real (g = 9.8 m/s²).
    Por fuera: el pie izquierdo rodea el balón adentro → arriba → afuera → abajo. Por dentro: al revés. */
 const atw=inside=>{
-  /* Vuelta al mundo con el pie derecho, guiada por un video de referencia (vista lateral, lenta y frontal):
-     el balón sube a rodilla/muslo (~58 cm), la rodilla sube casi a la cadera y se queda arriba mientras la espinilla gira,
-     el pie hace un círculo pequeño y pegado al balón con la punta hacia abajo (tobillo estirado).
-     Antes y después: dominadas controladas, un toque cada 0.6 s alternando pies, debajo de la cadera. */
-  const Z=0.22,C=0.21,AIR=0.55,K0=2.1,K1=+(K0+AIR).toFixed(2),dur=+(K1+3*0.6+0.3).toFixed(2);
-  const BR=-0.06,BL=0.05; // balón sobre el pie derecho / izquierdo
-  const ct=[[0.3,'left',BL],[0.9,'right',BR],[1.5,'left',BL],[K0,'right',BR],[K1,'right',BR],
-    [+(K1+0.6).toFixed(2),'left',BL],[+(K1+1.2).toFixed(2),'right',BR],[+(K1+1.8).toFixed(2),'left',BL]];
-  const T=ct.map(c=>c[0]),tp=[T[0]-0.6,...T,T[T.length-1]+0.6];
+  /* Vuelta al mundo con el pie derecho, guiada por videos de referencia.
+     Dominadas: un toque cada 0.55 s alternando pies; el pie sube ~10 cm y recibe el balón con el empeine
+     (agujetas), tobillo firme y la punta apenas arriba; la rodilla se dobla suave. El balón sube a media
+     pierna, debajo de la cadera. Vuelta: el balón sube a rodilla/muslo, la rodilla sube y se queda arriba
+     mientras el pie rodea el balón sin tocarlo, con la punta hacia abajo. */
+  const Z=0.3,C=0.3,TJ=0.55,AIR=0.55,FY=C-R-0.08,FZ=Z-0.05;
+  const BR=-0.06,BL=0.05,c=[0.3];for(let i=1;i<8;i++)c.push(+(c[i-1]+(i===4?AIR:TJ)).toFixed(2));
+  const K0=c[3],K1=c[4],dur=+(c[7]+0.3).toFixed(2);
+  const ct=[[c[0],'left',BL],[c[1],'right',BR],[c[2],'left',BL],[K0,'right',BR],[K1,'right',BR],[c[5],'left',BL],[c[6],'right',BR],[c[7],'left',BL]];
+  const T=ct.map(q=>q[0]),tp=[T[0]-TJ,...T,T[T.length-1]+TJ];
   const y=t=>{let i=0;while(i<tp.length-2&&t>tp[i+1])i++;return C+4.9*(t-tp[i])*(tp[i+1]-t)};
   const x=t=>{if(t<=T[0])return ct[0][2];let i=0;while(i<T.length-1&&t>T[i+1])i++;if(i>=T.length-1)return ct[i][2];
     const u=(t-T[i])/(T[i+1]-T[i]);return ct[i][2]+(ct[i+1][2]-ct[i][2])*u};
-  const ts=[...T];for(let t=0;t<=dur+1e-6;t+=0.04)if(!ts.some(c=>Math.abs(c-t)<0.018))ts.push(+t.toFixed(2));
-  const ball=ts.sort((a,b)=>a-b).map(t=>k(t,[+x(t).toFixed(3),+y(t).toFixed(3),Z]));
+  const ts=[...T];for(let t=0;t<=dur+1e-6;t+=0.04)if(!ts.some(q=>Math.abs(q-t)<0.018))ts.push(+t.toFixed(2));
+  const ball=ts.sort((p,q)=>p-q).map(t=>k(t,[+x(t).toFixed(3),+y(t).toFixed(3),Z]));
   const rest={left:[[0.09,0,0.04],[8,0,0]],right:[[-0.09,0,0.04],[-8,0,0]]};
-  const soft=(id,tc,bx,noAfter,noBefore)=>[...(noBefore?[]:[k(tc-0.16,...rest[id]),k(tc-0.07,[bx,0.035,0.12],[0,-10,0])]),
-    k(tc,[bx,0.02,0.14],[0,-15,0]),...(noAfter?[]:[k(tc+0.08,[bx,0.06,0.13],[0,-10,0]),k(tc+0.24,...rest[id])])];
-  /* Círculo del pie derecho alrededor del balón (s=+1 por dentro primero → afuera = vuelta por fuera).
-     [tiempo desde la patada, x relativo al balón, altura, z, [giro, punta, ladeo]] */
+  const mid=(id,bx)=>+((bx+rest[id][0][0])/2).toFixed(3);
+  // toque suave: sube, recibe con el empeine, acompaña un poco hacia arriba y vuelve a apoyar
+  const soft=(id,tc,bx,noAfter,noBefore)=>[
+    ...(noBefore?[]:[k(+(tc-0.24).toFixed(2),...rest[id]),k(+(tc-0.12).toFixed(2),[mid(id,bx),FY*0.55,0.12],[0,2,0]),k(+(tc-0.04).toFixed(2),[bx,FY*0.92,FZ-0.01],[0,-3,0])]),
+    k(tc,[bx,+FY.toFixed(3),FZ],[0,-5,0]),
+    ...(noAfter?[]:[k(+(tc+0.05).toFixed(2),[bx,+(FY+0.025).toFixed(3),FZ-0.01],[0,-3,0]),k(+(tc+0.15).toFixed(2),[mid(id,bx),FY*0.5,0.1],[0,2,0]),k(+(tc+0.28).toFixed(2),...rest[id])])];
   const s=inside?-1:1;
+  // [tiempo desde la patada, x relativo al balón, altura, z, [giro, punta, ladeo]]
   const loop=[
-    [0.05,0.12*s,0.05,0.11,[8*s,15,10*s]],
-    [0.12,0.24*s,0.32,0.17,[15*s,45,25*s]],
-    [0.2,0.17*s,0.72,0.24,[0,10,15*s]],
-    [0.27,-0.02*s,0.9,0.26,[-30*s,-20,0]],
-    [0.34,-0.23*s,0.68,0.23,[-45*s,30,-25*s]],
-    [0.41,-0.23*s,0.36,0.2,[-35*s,50,-25*s]],
-    [0.48,-0.17*s,0.07,0.12,[-10*s,15,-5*s]]];
+    [0.05,0.12*s,0.12,0.13,[8*s,15,10*s]],
+    [0.12,0.24*s,0.38,0.17,[15*s,45,25*s]],
+    [0.2,0.17*s,0.76,0.24,[0,10,15*s]],
+    [0.27,-0.02*s,0.95,0.26,[-30*s,-20,0]],
+    [0.34,-0.23*s,0.74,0.23,[-45*s,30,-25*s]],
+    [0.41,-0.23*s,0.42,0.2,[-35*s,50,-25*s]],
+    [0.48,-0.17*s,0.17,0.14,[-10*s,15,-5*s]]];
   const tr={left:[k(0,...rest.left)],right:[k(0,...rest.right)]};
   for(const [tc,id,bx] of ct){
-    if(tc===K0)tr.right.push(...soft('right',tc,bx,true),...loop.map(([dt,dx,h,z,r])=>k(+(tc+dt).toFixed(2),[+(bx+dx).toFixed(3),h,z],r)));
+    if(tc===K0)tr.right.push(...soft('right',tc,bx,true),...loop.map(([dt,dx,h,z,r])=>k(+(tc+dt).toFixed(2),[+(bx+dx).toFixed(3),h,+(z+Z-0.22).toFixed(3)],r)));
     else if(tc===K1)tr.right.push(...soft('right',tc,bx,false,true));
     else tr[id].push(...soft(id,tc,bx));
   }
-  tr.left.push(k(dur,...rest.left));tr.right.push(k(dur,...rest.right));for(const a of Object.values(tr))a.sort((p,q)=>p.t-q.t);
+  tr.left.push(k(dur,...rest.left));tr.right.push(k(dur,...rest.right));for(const q of Object.values(tr))q.sort((p,q2)=>p.t-q2.t);
   return {dur,tracks:{ball,left:tr.left,right:tr.right},title:'Vuelta al mundo',sub:inside?'Adentro · ATW':'Afuera · ATW',label:'',anim:true,
     cam:'front',spin:false,follow:false,trail:{ball:true,left:false,right:true},ghosts:7,gap:0.04,path:'window',aspect:'h',loops:1,legs:true,legStyle:'silueta'};
 };
@@ -281,7 +301,7 @@ function start(data){
 /* ---------- three.js scene ---------- */
 let W=720,H=1280;
 const out=$('out'), ctx=out.getContext('2d');
-let renderer,scene,cam,orbit,tc,nodes={},ghosts={},tubes={},camGoal=null;
+let renderer,scene,cam,orbit,tc,nodes={},ghosts={},tubes={},camGoal=null,floor,floorMat,shadowMat,bgColor;
 
 function tileTex(){
   const c=document.createElement('canvas');c.width=c.height=256;const g=c.getContext('2d');
@@ -338,7 +358,7 @@ function makeGhosts(id){
 function gm(x){const m=x.clone();m.transparent=true;m.depthWrite=false;m.opacity=.4;return m}
 
 function initScene(){
-  renderer=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});
+  renderer=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true,alpha:true});
   renderer.setPixelRatio(1);renderer.setSize(W,H,false);
   renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
   renderer.outputEncoding=THREE.sRGBEncoding;
@@ -348,7 +368,8 @@ function initScene(){
   const sun=new THREE.DirectionalLight(0xffffff,0.95);sun.position.set(1.5,4,2);sun.castShadow=true;
   sun.shadow.mapSize.set(2048,2048);Object.assign(sun.shadow.camera,{left:-2.5,right:2.5,top:2.5,bottom:-2.5,near:0.5,far:10});sun.shadow.bias=-0.0005;
   scene.add(sun);
-  const floor=new THREE.Mesh(new THREE.PlaneGeometry(14,14),new THREE.MeshStandardMaterial({map:tileTex(),roughness:.95}));
+  floorMat=new THREE.MeshStandardMaterial({map:tileTex(),roughness:.95});shadowMat=new THREE.ShadowMaterial({opacity:.35});bgColor=scene.background;
+  floor=new THREE.Mesh(new THREE.PlaneGeometry(14,14),floorMat);
   floor.rotation.x=-Math.PI/2;floor.receiveShadow=true;scene.add(floor);
   const mk={ball:makeBall(),left:makeShoe(0xe9e6df,0xcfc8bb,0x9a9a9a),right:makeShoe(0x1d1d20,0x8a4a2a,0xe10600)};
   for(const o of OBJ){const n=new THREE.Group();n.rotation.order='YXZ';n.add(mk[o.id]);n.userData.def=mk[o.id];scene.add(n);nodes[o.id]=n;makeGhosts(o.id)}
@@ -425,7 +446,7 @@ function syncSliders(){
   for(const s of SL){
     const row=document.querySelector(`[data-row="${s.k}"]`);row.style.display=(isBall&&s.rot)?'none':'';
     const el=$('s-'+s.k);if(document.activeElement!==el)el.value=v[s.k];
-    $('o-'+s.k).textContent=s.rot?Math.round(v[s.k])+'°':(v[s.k]*100).toFixed(0)+' cm';
+    $('o-'+s.k).textContent=s.rot?Math.round(v[s.k])+'°':(Math.round(v[s.k]*100)||0)+' cm';
   }
   document.querySelectorAll('[data-o]').forEach(b=>b.classList.toggle('on',b.dataset.o===sel));
   document.querySelectorAll('.row').forEach(r=>r.classList.toggle('sel',r.dataset.r===sel));
@@ -436,7 +457,7 @@ function syncAll(){
   for(const o of OBJ)$('tr-'+o.id).checked=!!P.trail[o.id];
   $('ghosts').value=P.ghosts;$('o-ghosts').textContent=P.ghosts;$('gap').value=P.gap;$('o-gap').textContent=P.gap.toFixed(2)+' s';
   $('path').value=P.path;$('title').value=P.title;$('sub').value=P.sub;$('label').value=P.label;$('anim').checked=P.anim;
-  $('aspect').value=P.aspect;$('loops').value=P.loops;$('spin').checked=P.spin;$('follow').checked=P.follow;$('legs').checked=!!P.legs;$('pants').value=P.pants||'#24242a';$('legStyle').value=P.legStyle||'silueta';legStyle();
+  $('aspect').value=P.aspect;$('loops').value=P.loops;$('spin').checked=P.spin;$('follow').checked=P.follow;$('legs').checked=!!P.legs;$('pants').value=P.pants||'#24242a';$('legStyle').value=P.legStyle||'silueta';legStyle();syncVidUI();
   setAspect(P.aspect);setCam(P.cam,true);syncSliders();drawTL();ruler();
 }
 function ruler(){
@@ -466,9 +487,10 @@ function setCam(id,instant){
 }
 function anchor(){if(!P.follow)return new THREE.Vector3(0,0,0.4);const p=evalPos('ball',t);return new THREE.Vector3(p[0],0,p[2])}
 let lastAnchor=null;
+function setFov(){cam.fov=P.fov||(P.aspect==='h'?32:42);cam.updateProjectionMatrix();$('fov').value=cam.fov;$('o-fov').textContent=Math.round(cam.fov)+'°'}
 function setAspect(a){
   P.aspect=a;W=a==='h'?1280:720;H=a==='h'?720:1280;out.width=W;out.height=H;
-  renderer.setSize(W,H,false);cam.aspect=W/H;cam.fov=a==='h'?32:42;cam.updateProjectionMatrix();
+  renderer.setSize(W,H,false);cam.aspect=W/H;setFov();
   $('view').classList.toggle('h',a==='h');
 }
 function togglePlay(force){
@@ -516,9 +538,18 @@ function bind(){
   $('loops').onchange=e=>{P.loops=+e.target.value;save()};
   $('dur').onchange=e=>{const v=Math.max(0.5,Math.min(30,+e.target.value||3));pushHist();P.dur=v;setTime(Math.min(t,v));commit();syncAll()};
   $('copy').onclick=async()=>{try{await navigator.clipboard.writeText(JSON.stringify(P));toast('Proyecto copiado')}catch(e){$('paste').value=JSON.stringify(P);toast('Cópialo del cuadro de texto')}};
-  $('reset').onclick=()=>{pushHist();P=Object.assign(clone(PRESETS[$('preset').value]),{pants:P.pants,legStyle:P.legStyle});rollDirty=true;lastAnchor=null;setTime(0);syncAll();save();toast('Truco cargado (puedes deshacer)')};
+  $('reset').onclick=()=>{pushHist();P=Object.assign(clone(PRESETS[$('preset').value]),{pants:P.pants,legStyle:P.legStyle,vid:P.vid,fov:P.fov});rollDirty=true;lastAnchor=null;setTime(0);syncAll();save();toast('Truco cargado (puedes deshacer)')};
   $('load').onclick=()=>{try{const d=JSON.parse($('paste').value);if(!d.tracks)throw 0;pushHist();P=Object.assign(clone(DEMO),d);rollDirty=true;setTime(0);syncAll();save();toast('Proyecto cargado')}catch(e){toast('Ese texto no es un proyecto válido')}};
   $('recbtn').onclick=startRec;
+  $('vfile').onchange=e=>{const f=e.target.files&&e.target.files[0];if(f)loadVid(f)};
+  $('vmode').onchange=e=>{P.vid.mode=e.target.value;save()};
+  $('vop').oninput=e=>{P.vid.op=+e.target.value;syncVidUI();save()};
+  $('voff').oninput=e=>{P.vid.off=+e.target.value;syncVidUI();save()};
+  $('vrate').onchange=e=>{P.vid.rate=+e.target.value;save()};
+  $('vflip').onchange=e=>{P.vid.flip=e.target.checked;save()};
+  $('fov').oninput=e=>{P.fov=+e.target.value;setFov();save()};
+  $('vdur').onclick=()=>{if(!vidReady)return toast('Primero carga un video');pushHist();P.dur=+Math.max(0.5,Math.min(30,(vid.duration-P.vid.off)*P.vid.rate)).toFixed(2);commit();syncAll();toast('Duración: '+P.dur+' s')};
+  $('vclear').onclick=()=>{if(vid.src)URL.revokeObjectURL(vid.src);vid.removeAttribute('src');vid.load();vidReady=false;$('vfile').value='';$('vinfo').textContent='Sin video cargado.'};
   $('close').onclick=()=>$('dlg').close();
 
   // timeline: click to seek, drag keyframes
@@ -637,6 +668,9 @@ function bone(m,a,b,fwd,part=1){
 }
 const _s=new THREE.Vector3(),C_AIR=R+0.02;
 function segDist(p,a,b){_s.subVectors(b,a);const l2=_s.lengthSq(),t=l2?Math.max(0,Math.min(1,_s.dot(p.clone().sub(a))/l2)):0;return p.distanceTo(a.clone().addScaledVector(_s,t))}
+/* Distancia libre entre el balón y una extremidad, usando su grosor real a lo largo (tobillo delgado, pantorrilla gruesa). */
+function limbClear(B,a,b,prof){let m=9;const q=new THREE.Vector3();for(let i=0;i<=10;i++){const v=i/10,{r,back=0}=prof(v);
+  q.copy(a).lerp(b,v);m=Math.min(m,q.distanceTo(B)-R-r*(1+back*0.5)-0.005)}return m}
 function updateLegs(){
   legs.visible=!!P.legs;if(!legs.visible)return;
   const A={},F={};
@@ -656,9 +690,9 @@ function updateLegs(){
     /* La rodilla gira sobre un círculo alrededor del eje cadera→tobillo. Si el muslo o la espinilla
        tocarían el balón en el aire, se busca el ángulo más cercano que lo deje flotando libre. */
     const base=H.clone().addScaledVector(u,x),e2=new THREE.Vector3().crossVectors(u,_p).normalize();
-    const B=nodes.ball.position,a2=a.clone().addScaledVector(u,-0.07),air=B.y>C_AIR;
+    const B=nodes.ball.position,air=B.y>C_AIR;
     const kAt=ph=>base.clone().addScaledVector(_p,r*Math.cos(ph)).addScaledVector(e2,r*Math.sin(ph));
-    const clear=K=>Math.min(segDist(B,H,K)-(R+0.09),segDist(B,K,a2)-(R+0.06));
+    const clear=K=>Math.min(limbClear(B,H,K,thighP),limbClear(B,K,a,shinP));
     let K=kAt(0);
     if(air&&clear(K)<0){let best=clear(K),bk=K;
       for(let i=1;i<=12;i++)for(const sg of[1,-1]){const c=kAt(sg*i*Math.PI/18),v=clear(c);if(v>best){best=v;bk=c}if(v>=0){K=c;i=99;break}}
@@ -718,6 +752,35 @@ $('save').onclick=async()=>{
   catch(e){toast('No se guardó el video')}
 };
 
+/* ---------- video de referencia ---------- */
+const vid=document.createElement('video');vid.muted=true;vid.playsInline=true;vid.preload='auto';
+let vidReady=false;
+function syncVid(){
+  // el video avanza a la velocidad real del truco: un video en cámara lenta (0.5×) recorre el doble de segundos
+  const vt=P.vid.off+t/P.vid.rate,tt=Math.max(0,Math.min((vid.duration||0)-0.02,vt));
+  if(playing){const pr=Math.min(4,Math.max(0.0625,(+$('speed').value)/P.vid.rate));if(Math.abs(vid.playbackRate-pr)>1e-3)vid.playbackRate=pr;
+    if(vid.paused)vid.play().catch(()=>{});if(Math.abs(vid.currentTime-tt)>0.12)vid.currentTime=tt}
+  else{if(!vid.paused)vid.pause();if(!vid.seeking&&Math.abs(vid.currentTime-tt)>0.008)vid.currentTime=tt}
+}
+function drawVid(alpha){
+  const vw=vid.videoWidth,vh=vid.videoHeight;if(!vw)return;
+  const sc=Math.min(W/vw,H/vh),dw=vw*sc,dh=vh*sc;
+  ctx.save();ctx.globalAlpha=alpha;if(P.vid.flip){ctx.translate(W,0);ctx.scale(-1,1)}
+  ctx.drawImage(vid,(W-dw)/2,(H-dh)/2,dw,dh);ctx.restore();
+}
+function loadVid(file){
+  if(vid.src)URL.revokeObjectURL(vid.src);vidReady=false;
+  vid.src=URL.createObjectURL(file);
+  vid.onloadeddata=()=>{vidReady=true;$('voff').max=Math.max(0.1,vid.duration).toFixed(2);
+    $('vinfo').textContent=`Video: ${vid.videoWidth}×${vid.videoHeight}, ${vid.duration.toFixed(1)} s. Ajusta "Inicio del video" para que el primer toque coincida.`;
+    if(P.vid.mode==='off'){P.vid.mode='over';$('vmode').value='over'}};
+  vid.onerror=()=>{vidReady=false;$('vinfo').textContent='No se pudo leer ese video. Prueba con MP4 (H.264) o WebM.'};
+}
+function syncVidUI(){
+  const v=P.vid;$('vmode').value=v.mode;$('vop').value=v.op;$('o-vop').textContent=Math.round(v.op*100)+'%';
+  $('voff').value=v.off;$('o-voff').textContent=v.off.toFixed(2)+' s';$('vrate').value=String(v.rate);$('vflip').checked=v.flip;
+}
+
 /* ---------- loop ---------- */
 const tmpV=new THREE.Vector3();
 function frame(ts){
@@ -739,8 +802,12 @@ function frame(ts){
   lastAnchor=an;
   if(camGoal){cam.position.lerp(camGoal.pos,0.12);orbit.target.lerp(camGoal.look,0.12);if(cam.position.distanceTo(camGoal.pos)<0.002)camGoal=null}
   orbit.autoRotate=P.spin;orbit.autoRotateSpeed=1.5;orbit.update();
+  const vOn=vidReady&&P.vid.mode!=='off',under=vOn&&P.vid.mode==='under';
+  if(vOn)syncVid();
+  scene.background=under?null:bgColor;floor.material=under?shadowMat:floorMat;
   renderer.render(scene,cam);
-  ctx.drawImage(renderer.domElement,0,0,W,H);
+  if(under){ctx.fillStyle='#000';ctx.fillRect(0,0,W,H);drawVid(1);ctx.globalAlpha=P.vid.op;ctx.drawImage(renderer.domElement,0,0,W,H);ctx.globalAlpha=1}
+  else{ctx.drawImage(renderer.domElement,0,0,W,H);if(vOn)drawVid(P.vid.op)}
   overlay();
   requestAnimationFrame(frame);
 }
