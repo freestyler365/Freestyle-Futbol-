@@ -211,7 +211,7 @@ dialog video{width:100%;max-height:60vh;background:#000;border-radius:8px}
 <script>
 {
 const $=id=>document.getElementById(id);
-const R=0.11, KEY='fs3d-project-v4', D2R=Math.PI/180;
+const R=0.11, KEY='fs3d-project-v5', D2R=Math.PI/180;
 const OBJ=[{id:'ball',name:'Balón'},{id:'left',name:'Pie izquierdo'},{id:'right',name:'Pie derecho'}];
 const CAMS=[
   {id:'side',name:'Lateral',pos:[3.0,0.6,0],look:[0,0.5,0]},
@@ -242,12 +242,12 @@ const DEMO={dur:3,
 /* Vuelta al mundo (ATW), calcada de 6 fotos de cámara frontal baja. Balón en parábola real (g = 9.8 m/s²).
    Por fuera: el pie izquierdo rodea el balón adentro → arriba → afuera → abajo. Por dentro: al revés. */
 const atw=inside=>{
-  /* Vuelta al mundo con el pie derecho, guiada por videos de referencia.
-     Dominadas: un toque cada 0.55 s alternando pies; el pie sube ~10 cm y recibe el balón con el empeine
-     (agujetas), tobillo firme y la punta apenas arriba; la rodilla se dobla suave. El balón sube a media
-     pierna, debajo de la cadera. Vuelta: el balón sube a rodilla/muslo, la rodilla sube y se queda arriba
-     mientras el pie rodea el balón sin tocarlo, con la punta hacia abajo. */
-  const Z=0.3,C=0.3,TJ=0.55,AIR=0.55,FY=C-R-0.08,FZ=Z-0.05;
+  /* Vuelta al mundo con el pie derecho, guiada por los videos de Memo.
+     Dominadas: toques bajos cada 0.5 s alternando pies; el pie casi no se despega del piso, recibe el balón
+     con el empeine y la punta un poco arriba. El balón sube a la rodilla.
+     Vuelta: la rodilla sube al frente hasta la cadera (muslo casi horizontal), la espinilla cuelga sobre el balón
+     con la punta hacia abajo, y el pie rodea por afuera y baja sin tocarlo. */
+  const Z=0.3,C=0.23,TJ=0.5,AIR=0.55,FY=C-R-0.08,FZ=Z-0.05;
   const BR=-0.06,BL=0.05,c=[0.3];for(let i=1;i<8;i++)c.push(+(c[i-1]+(i===4?AIR:TJ)).toFixed(2));
   const K0=c[3],K1=c[4],dur=+(c[7]+0.3).toFixed(2);
   const ct=[[c[0],'left',BL],[c[1],'right',BR],[c[2],'left',BL],[K0,'right',BR],[K1,'right',BR],[c[5],'left',BL],[c[6],'right',BR],[c[7],'left',BL]];
@@ -261,19 +261,19 @@ const atw=inside=>{
   const mid=(id,bx)=>+((bx+rest[id][0][0])/2).toFixed(3);
   // toque suave: sube, recibe con el empeine, acompaña un poco hacia arriba y vuelve a apoyar
   const soft=(id,tc,bx,noAfter,noBefore)=>[
-    ...(noBefore?[]:[k(+(tc-0.24).toFixed(2),...rest[id]),k(+(tc-0.12).toFixed(2),[mid(id,bx),FY*0.55,0.12],[0,2,0]),k(+(tc-0.04).toFixed(2),[bx,FY*0.92,FZ-0.01],[0,-3,0])]),
-    k(tc,[bx,+FY.toFixed(3),FZ],[0,-5,0]),
-    ...(noAfter?[]:[k(+(tc+0.05).toFixed(2),[bx,+(FY+0.025).toFixed(3),FZ-0.01],[0,-3,0]),k(+(tc+0.15).toFixed(2),[mid(id,bx),FY*0.5,0.1],[0,2,0]),k(+(tc+0.28).toFixed(2),...rest[id])])];
+    ...(noBefore?[]:[k(+(tc-0.24).toFixed(2),...rest[id]),k(+(tc-0.12).toFixed(2),[mid(id,bx),FY*0.55,0.12],[0,2,0]),k(+(tc-0.04).toFixed(2),[bx,+(FY*0.92).toFixed(3),FZ-0.01],[0,-6,0])]),
+    k(tc,[bx,+FY.toFixed(3),FZ],[0,-8,0]),
+    ...(noAfter?[]:[k(+(tc+0.05).toFixed(2),[bx,+(FY+0.02).toFixed(3),FZ-0.01],[0,-5,0]),k(+(tc+0.15).toFixed(2),[mid(id,bx),FY*0.5,0.1],[0,2,0]),k(+(tc+0.28).toFixed(2),...rest[id])])];
   const s=inside?-1:1;
   // [tiempo desde la patada, x relativo al balón, altura, z, [giro, punta, ladeo]]
   const loop=[
-    [0.05,0.12*s,0.12,0.13,[8*s,15,10*s]],
-    [0.12,0.24*s,0.38,0.17,[15*s,45,25*s]],
-    [0.2,0.17*s,0.76,0.24,[0,10,15*s]],
-    [0.27,-0.02*s,0.95,0.26,[-30*s,-20,0]],
-    [0.34,-0.23*s,0.74,0.23,[-45*s,30,-25*s]],
-    [0.41,-0.23*s,0.42,0.2,[-35*s,50,-25*s]],
-    [0.48,-0.17*s,0.17,0.14,[-10*s,15,-5*s]]];
+    [0.04,0.1*s,0.1,0.14,[6*s,20,8*s]],
+    [0.1,0.2*s,0.33,0.17,[12*s,45,20*s]],
+    [0.16,0.18*s,0.62,0.21,[5*s,35,15*s]],
+    [0.22,-0.02*s,0.73,0.23,[-20*s,30,0]],
+    [0.28,-0.21*s,0.58,0.22,[-35*s,40,-20*s]],
+    [0.35,-0.22*s,0.33,0.19,[-30*s,50,-20*s]],
+    [0.43,-0.15*s,0.12,0.14,[-10*s,15,-5*s]]];
   const tr={left:[k(0,...rest.left)],right:[k(0,...rest.right)]};
   for(const [tc,id,bx] of ct){
     if(tc===K0)tr.right.push(...soft('right',tc,bx,true),...loop.map(([dt,dx,h,z,r])=>k(+(tc+dt).toFixed(2),[+(bx+dx).toFixed(3),h,+(z+Z-0.22).toFixed(3)],r)));
@@ -685,7 +685,8 @@ function updateLegs(){
     const L=legs.userData[id],side=id==='left'?1:-1,H=new THREE.Vector3(cx+side*HIPW,py,cz),a=A[id].clone();
     const d=Math.min(H.distanceTo(a),THIGH+SHIN-1e-3),u=a.clone().sub(H).normalize();a.copy(H).addScaledVector(u,d);
     const x=(THIGH*THIGH-SHIN*SHIN+d*d)/(2*d),r=Math.sqrt(Math.max(0,THIGH*THIGH-x*x));
-    {const f=Math.min(1,Math.max(0,(A[id].y-0.15)/0.35));_p.set(side*(0.22+0.4*f),-0.45+1.15*f,1);} // pie arriba → rodilla alta y hacia afuera_p.addScaledVector(u,-_p.dot(u));
+    {const f=Math.min(1,Math.max(0,(A[id].y-0.15)/0.35));_p.set(side*(0.06+0.12*f),-0.45+0.85*f,1);} // pie arriba → rodilla alta y al frente (como Memo)
+    _p.addScaledVector(u,-_p.dot(u));
     if(_p.lengthSq()<1e-6)_p.set(0,0,1);_p.normalize();
     /* La rodilla gira sobre un círculo alrededor del eje cadera→tobillo. Si el muslo o la espinilla
        tocarían el balón en el aire, se busca el ángulo más cercano que lo deje flotando libre. */
