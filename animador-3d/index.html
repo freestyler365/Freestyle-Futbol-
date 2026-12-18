@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Animador 3D de freestyle</title>
-<meta name="claude:search" content="Animador 3D en el navegador para tutoriales de freestyle y trucos de fútbol: balón, dos tenis y piso de baldosas que se animan con keyframes en una línea de tiempo. Trae trucos de ejemplo como la vuelta al mundo (ATW) por fuera y por dentro con dominadas controladas y el step over, cámaras frontal, lateral, desde arriba y vista del defensa, estela de la trayectoria, títulos rojos con contorno y grabación de video vertical u horizontal. Se parece a un editor de animación tipo Blender simplificado, para explicar un truco.">
+<meta name="claude:search" content="Animador 3D en el navegador para tutoriales de freestyle y trucos de fútbol: balón, dos tenis y piso de baldosas que se animan con keyframes en una línea de tiempo. Trae trucos de ejemplo como la vuelta al mundo (ATW) por fuera y por dentro con dominadas controladas y el step over; se pueden mostrar las piernas completas hasta la cadera, cámaras frontal, lateral, desde arriba y vista del defensa, estela de la trayectoria, títulos rojos con contorno y grabación de video vertical u horizontal. Se parece a un editor de animación tipo Blender simplificado, para explicar un truco.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Anton&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -111,6 +111,8 @@ dialog video{width:100%;max-height:60vh;background:#000;border-radius:8px}
         <button id="mHide">Ocultar flechas</button>
       </div>
       <div id="sliders"></div>
+      <label class="chk"><input type="checkbox" id="legs"> Mostrar piernas (tobillo, rodilla y cadera)</label>
+      <div class="f"><label for="pants">Pantalón</label><input type="color" id="pants" style="min-height:36px;padding:2px;background:var(--pan2);border:1px solid var(--line);border-radius:8px"><span></span></div>
       <p class="hint">Arrastra las flechas en la escena o usa los controles: cada cambio guarda un keyframe en el tiempo actual. El balón rueda solo según su recorrido.</p>
     </details>
 
@@ -217,7 +219,7 @@ const DEMO={dur:3,
     right:[k(0,[0.16,0,-0.16]),k(1.2,[0.15,0,-0.1]),k(1.6,[0.16,0.16,0.1],[-25,-10,15]),k(2.0,[-0.05,0.06,0.36],[-40,0,0]),k(2.6,[-0.3,0,0.72],[-25,0,0]),k(3,[-0.3,0.04,0.98],[-15,0,0])]
   },
   title:'Dragon Step Over',sub:'@freestyle',label:'Step over',anim:true,
-  cam:'side',spin:false,follow:true,trail:{ball:true,left:true,right:false},ghosts:6,gap:0.06,path:'grow',aspect:'v',loops:1};
+  cam:'side',spin:false,follow:true,trail:{ball:true,left:true,right:false},ghosts:6,gap:0.06,path:'grow',aspect:'v',loops:1,legs:false,pants:'#24242a'};
 /* Vuelta al mundo (ATW), calcada de 6 fotos de cámara frontal baja. Balón en parábola real (g = 9.8 m/s²).
    Por fuera: el pie izquierdo rodea el balón adentro → arriba → afuera → abajo. Por dentro: al revés. */
 const atw=inside=>{
@@ -337,6 +339,7 @@ function initScene(){
   floor.rotation.x=-Math.PI/2;floor.receiveShadow=true;scene.add(floor);
   const mk={ball:makeBall(),left:makeShoe(0xe9e6df,0xcfc8bb,0x9a9a9a),right:makeShoe(0x1d1d20,0x8a4a2a,0xe10600)};
   for(const o of OBJ){const n=new THREE.Group();n.rotation.order='YXZ';n.add(mk[o.id]);n.userData.def=mk[o.id];scene.add(n);nodes[o.id]=n;makeGhosts(o.id)}
+  buildLegs();
   orbit=new THREE.OrbitControls(cam,out);orbit.enableDamping=true;orbit.maxPolarAngle=Math.PI*0.495;orbit.minDistance=0.3;orbit.maxDistance=8;
   orbit.addEventListener('start',()=>{camGoal=null});
   tc=new THREE.TransformControls(cam,out);tc.setSize(0.8);scene.add(tc);
@@ -420,7 +423,7 @@ function syncAll(){
   for(const o of OBJ)$('tr-'+o.id).checked=!!P.trail[o.id];
   $('ghosts').value=P.ghosts;$('o-ghosts').textContent=P.ghosts;$('gap').value=P.gap;$('o-gap').textContent=P.gap.toFixed(2)+' s';
   $('path').value=P.path;$('title').value=P.title;$('sub').value=P.sub;$('label').value=P.label;$('anim').checked=P.anim;
-  $('aspect').value=P.aspect;$('loops').value=P.loops;$('spin').checked=P.spin;$('follow').checked=P.follow;
+  $('aspect').value=P.aspect;$('loops').value=P.loops;$('spin').checked=P.spin;$('follow').checked=P.follow;$('legs').checked=!!P.legs;$('pants').value=P.pants||'#24242a';pantsMat.color.set(P.pants||'#24242a');
   setAspect(P.aspect);setCam(P.cam,true);syncSliders();drawTL();ruler();
 }
 function ruler(){
@@ -492,12 +495,14 @@ function bind(){
   for(const f of['title','sub','label'])$(f).oninput=e=>{P[f]=e.target.value;save()};
   $('anim').onchange=e=>{P.anim=e.target.checked;save()};
   $('spin').onchange=e=>{P.spin=e.target.checked;save()};
+  $('legs').onchange=e=>{P.legs=e.target.checked;save()};
+  $('pants').oninput=e=>{P.pants=e.target.value;pantsMat.color.set(P.pants);save()};
   $('follow').onchange=e=>{P.follow=e.target.checked;lastAnchor=null;setCam(P.cam);save()};
   $('aspect').onchange=e=>{setAspect(e.target.value);save()};
   $('loops').onchange=e=>{P.loops=+e.target.value;save()};
   $('dur').onchange=e=>{const v=Math.max(0.5,Math.min(30,+e.target.value||3));pushHist();P.dur=v;setTime(Math.min(t,v));commit();syncAll()};
   $('copy').onclick=async()=>{try{await navigator.clipboard.writeText(JSON.stringify(P));toast('Proyecto copiado')}catch(e){$('paste').value=JSON.stringify(P);toast('Cópialo del cuadro de texto')}};
-  $('reset').onclick=()=>{pushHist();P=clone(PRESETS[$('preset').value]);rollDirty=true;lastAnchor=null;setTime(0);syncAll();save();toast('Truco cargado (puedes deshacer)')};
+  $('reset').onclick=()=>{pushHist();P=Object.assign(clone(PRESETS[$('preset').value]),{legs:P.legs,pants:P.pants});rollDirty=true;lastAnchor=null;setTime(0);syncAll();save();toast('Truco cargado (puedes deshacer)')};
   $('load').onclick=()=>{try{const d=JSON.parse($('paste').value);if(!d.tracks)throw 0;pushHist();P=Object.assign(clone(DEMO),d);rollDirty=true;setTime(0);syncAll();save();toast('Proyecto cargado')}catch(e){toast('Ese texto no es un proyecto válido')}};
   $('recbtn').onclick=startRec;
   $('close').onclick=()=>$('dlg').close();
@@ -572,6 +577,45 @@ function overlay(){
 }
 
 /* ---------- trails ---------- */
+/* ---------- legs: 2-bone IK from hip to ankle ---------- */
+const THIGH=0.45,SHIN=0.43,HIPW=0.09,ANK=new THREE.Vector3(0,0.09,-0.06);
+let legs,pantsMat;
+function seg(r1,r2){const m=new THREE.Mesh(new THREE.CylinderGeometry(r1,r2,1,20),pantsMat);m.castShadow=true;return m}
+function ball_(r){const m=new THREE.Mesh(new THREE.SphereGeometry(r,20,14),pantsMat);m.castShadow=true;return m}
+function buildLegs(){
+  pantsMat=new THREE.MeshStandardMaterial({color:0x24242a,roughness:.85});
+  legs=new THREE.Group();legs.visible=false;scene.add(legs);
+  const pelvis=new THREE.Mesh(new THREE.CylinderGeometry(0.11,0.11,0.3,20),pantsMat);
+  pelvis.rotation.z=Math.PI/2;pelvis.castShadow=true;legs.add(pelvis);legs.userData.pelvis=pelvis;
+  for(const id of['left','right']){
+    const L={thigh:seg(0.085,0.058),shin:seg(0.056,0.038),hip:ball_(0.088),knee:ball_(0.06),ank:ball_(0.04)};
+    Object.values(L).forEach(m=>legs.add(m));legs.userData[id]=L;
+  }
+}
+const _u=new THREE.Vector3(),_p=new THREE.Vector3(),_up=new THREE.Vector3(0,1,0),_f=new THREE.Vector3();
+function bone(m,a,b){_u.subVectors(b,a);const l=_u.length();m.position.addVectors(a,b).multiplyScalar(0.5);m.scale.set(1,Math.max(l,1e-4),1);m.quaternion.setFromUnitVectors(_up,_u.normalize())}
+function updateLegs(){
+  legs.visible=!!P.legs;if(!legs.visible)return;
+  const A={},F={};
+  for(const id of['left','right']){const n=nodes[id];n.updateMatrixWorld();A[id]=ANK.clone().applyMatrix4(n.matrixWorld);
+    _f.set(0,0,1).applyQuaternion(n.quaternion);_f.y=0;if(_f.lengthSq()<1e-6)_f.set(0,0,1);F[id]=_f.clone().normalize()}
+  const cx=(A.left.x+A.right.x)/2,cz=(A.left.z+A.right.z)/2-0.04;
+  let py=0.9;const reach=(THIGH+SHIN)*0.985;
+  for(const id of['left','right']){const hx=cx+(id==='left'?HIPW:-HIPW),h=Math.hypot(A[id].x-hx,A[id].z-cz);
+    if(h<reach)py=Math.min(py,A[id].y+Math.sqrt(reach*reach-h*h));}
+  legs.userData.pelvis.position.set(cx,py+0.03,cz);
+  for(const id of['left','right']){
+    const L=legs.userData[id],side=id==='left'?1:-1,H=new THREE.Vector3(cx+side*HIPW,py,cz),a=A[id].clone();
+    const d=Math.min(H.distanceTo(a),THIGH+SHIN-1e-3),u=a.clone().sub(H).normalize();a.copy(H).addScaledVector(u,d);
+    const x=(THIGH*THIGH-SHIN*SHIN+d*d)/(2*d),r=Math.sqrt(Math.max(0,THIGH*THIGH-x*x));
+    _p.copy(F[id]).addScaledVector(new THREE.Vector3(side,0,0),0.25);_p.addScaledVector(u,-_p.dot(u));
+    if(_p.lengthSq()<1e-6)_p.set(0,0,1);_p.normalize();
+    const K=H.clone().addScaledVector(u,x).addScaledVector(_p,r);
+    L.hip.position.copy(H);L.knee.position.copy(K);L.ank.position.copy(a);
+    bone(L.thigh,H,K);bone(L.shin,K,a);
+  }
+}
+
 function updateTrails(){
   for(const o of OBJ){
     const g=ghosts[o.id],on=P.trail[o.id];
@@ -636,6 +680,7 @@ function frame(ts){
   }
   for(const o of OBJ)if(!(dragging&&o.id===sel))place(nodes[o.id],o.id,t);
   updateTrails();
+  updateLegs();
   const an=anchor();
   if(P.follow&&lastAnchor){const d=an.clone().sub(lastAnchor);cam.position.add(d);orbit.target.add(d);if(camGoal){camGoal.pos.add(d);camGoal.look.add(d)}}
   lastAnchor=an;
