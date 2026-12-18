@@ -1,0 +1,630 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Animador 3D de freestyle</title>
+<meta name="claude:search" content="Animador 3D en el navegador para tutoriales de freestyle y trucos de fútbol: balón, dos tenis y piso de baldosas que se animan con keyframes en una línea de tiempo. Tiene cámaras lateral, desde arriba y vista del defensa, estela de la trayectoria, títulos rojos con contorno y grabación de video vertical u horizontal. Se parece a un editor de animación tipo Blender simplificado, para explicar un truco.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#151517;--pan:#202023;--pan2:#2a2a2e;--line:#38383d;--ink:#f3f2ef;--mute:#a3a3a9;--red:#e10600;--red2:#ff3b2f}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Barlow,system-ui,sans-serif;overflow-x:clip}
+header{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 16px;padding:14px max(16px,2vw) 8px}
+h1{font:400 clamp(28px,4vw,40px)/1.05 Anton,Impact,sans-serif;margin:0;letter-spacing:.01em}
+h1 b{color:var(--red);font-weight:400}
+header p{margin:0;color:var(--mute);font-size:15px}
+.app{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:14px;padding:0 max(16px,2vw) 16px}
+@media(max-width:900px){.app{grid-template-columns:minmax(0,1fr)}}
+.stage{display:flex;flex-direction:column;gap:10px}
+.view{position:relative;margin:0 auto;background:#000;border-radius:10px;overflow:hidden;aspect-ratio:9/16;height:min(calc(100vh - 260px),900px);min-height:380px;max-width:100%}
+.view.h{aspect-ratio:16/9;height:auto;width:100%;min-height:0}
+#out{display:block;width:100%;height:100%;touch-action:none;cursor:grab}
+.rec{position:absolute;top:10px;left:10px;background:var(--red);color:#fff;font-weight:700;padding:2px 10px;border-radius:99px;font-size:14px;display:none}
+.rec.on{display:block}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+button,select,input{font:inherit;color:var(--ink)}
+button{background:var(--pan2);border:1px solid var(--line);border-radius:8px;min-height:44px;padding:0 14px;cursor:pointer;font-weight:600;font-size:15px}
+button:hover{border-color:#55555c}
+button.on{background:var(--red);border-color:var(--red);color:#fff}
+button.pri{background:var(--red);border-color:var(--red);color:#fff}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--red2);outline-offset:2px}
+select,input[type=number],input[type=text],textarea{background:var(--pan2);border:1px solid var(--line);border-radius:8px;min-height:44px;padding:0 10px;font-size:16px}
+textarea{width:100%;min-height:90px;padding:8px;font:14px/1.4 ui-monospace,monospace;color:var(--ink)}
+input[type=range]{accent-color:var(--red);width:100%;min-height:32px}
+#time{flex:1 1 200px}
+.tc{font:600 16px ui-monospace,monospace;min-width:94px;text-align:center}
+.tl{background:var(--pan);border-radius:10px;padding:8px 10px;user-select:none}
+.row{display:grid;grid-template-columns:110px minmax(0,1fr);align-items:center;height:34px}
+.row span{font-size:14px;color:var(--mute);cursor:pointer}
+.row.sel span{color:var(--ink);font-weight:700}
+.trk{position:relative;height:24px;background:var(--pan2);border-radius:6px;cursor:pointer}
+.row.sel .trk{background:#333338}
+.k{position:absolute;top:4px;width:16px;height:16px;margin-left:-8px;background:#d9d9de;transform:rotate(45deg);border-radius:2px;cursor:ew-resize;border:0;min-height:0;padding:0}
+.k.cur{background:var(--red2)}
+.ph{position:absolute;top:0;bottom:0;width:2px;background:var(--red);pointer-events:none}
+.ruler{position:relative;height:16px;margin-left:110px;font-size:12px;color:var(--mute)}
+.ruler i{position:absolute;font-style:normal;transform:translateX(-50%)}
+aside{background:var(--pan);border-radius:10px;padding:4px 14px 14px;align-self:start}
+@media(min-width:901px){aside{max-height:calc(100vh - 90px);overflow:auto}}
+details{border-bottom:1px solid var(--line);padding:6px 0}
+details:last-child{border:0}
+summary{font:400 21px/1.2 Anton,Impact,sans-serif;letter-spacing:.02em;cursor:pointer;padding:8px 0;list-style:none}
+summary::-webkit-details-marker{display:none}
+summary::after{content:"+";float:right;color:var(--mute)}
+details[open] summary::after{content:"–"}
+.f{display:grid;grid-template-columns:96px minmax(0,1fr) 52px;align-items:center;gap:8px;font-size:14px;margin:2px 0}
+.f output{text-align:right;font:13px ui-monospace,monospace;color:var(--mute)}
+.g{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
+.g button{flex:1 1 auto;padding:0 10px}
+.l{display:grid;gap:4px;margin:8px 0;font-size:14px;color:var(--mute)}
+.chk{display:flex;align-items:center;gap:8px;font-size:15px;min-height:36px}
+.chk input{width:20px;height:20px;accent-color:var(--red)}
+.hint{font-size:13px;color:var(--mute);margin:6px 0}
+dialog{background:var(--pan);color:var(--ink);border:1px solid var(--line);border-radius:12px;max-width:min(92vw,520px);padding:16px}
+dialog::backdrop{background:#000a}
+dialog video{width:100%;max-height:60vh;background:#000;border-radius:8px}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#000;color:#fff;padding:10px 16px;border-radius:8px;font-size:15px;opacity:0;transition:opacity .2s;pointer-events:none}
+.toast.on{opacity:1}
+@media(prefers-reduced-motion:reduce){.toast{transition:none}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Animador <b>3D</b> de freestyle</h1>
+  <p>Mueve balón y tenis, guarda keyframes y graba el truco desde cualquier cámara.</p>
+</header>
+<main class="app">
+  <section class="stage">
+    <div class="view" id="view"><canvas id="out" width="720" height="1280" aria-label="Escena 3D"></canvas><div class="rec" id="rec">● Grabando</div></div>
+    <div class="bar">
+      <button id="play" class="pri" title="Espacio">▶ Reproducir</button>
+      <span class="tc" id="tcode">0.00 s</span>
+      <input type="range" id="time" min="0" max="3" step="0.01" value="0" aria-label="Tiempo">
+      <select id="speed" aria-label="Velocidad">
+        <option value="1">1×</option><option value="0.5">0.5× lento</option><option value="0.25">0.25× súper lento</option><option value="2">2×</option>
+      </select>
+    </div>
+    <div class="bar">
+      <button id="addk" title="K">◆ Guardar keyframe</button>
+      <button id="delk" title="Supr">Borrar keyframe</button>
+      <button id="prevk" title="Keyframe anterior">◀◆</button>
+      <button id="nextk" title="Keyframe siguiente">◆▶</button>
+      <button id="undo" title="Ctrl+Z">Deshacer</button>
+    </div>
+    <div class="tl">
+      <div class="ruler" id="ruler"></div>
+      <div id="rows"></div>
+    </div>
+  </section>
+
+  <aside>
+    <details open>
+      <summary>Objeto</summary>
+      <div class="g" id="objs"></div>
+      <div class="g">
+        <button id="mMove" class="on">Mover</button>
+        <button id="mRot">Girar</button>
+        <button id="mHide">Ocultar flechas</button>
+      </div>
+      <div id="sliders"></div>
+      <p class="hint">Arrastra las flechas en la escena o usa los controles: cada cambio guarda un keyframe en el tiempo actual. El balón rueda solo según su recorrido.</p>
+    </details>
+
+    <details open>
+      <summary>Cámara</summary>
+      <div class="g" id="cams"></div>
+      <label class="chk"><input type="checkbox" id="follow"> Seguir al balón</label>
+      <label class="chk"><input type="checkbox" id="spin"> Giro automático alrededor</label>
+      <p class="hint">Arrastra con un dedo para orbitar, con dos para acercar.</p>
+    </details>
+
+    <details open>
+      <summary>Estela (trayectoria)</summary>
+      <label class="chk"><input type="checkbox" id="tr-ball"> Balón</label>
+      <label class="chk"><input type="checkbox" id="tr-left"> Pie izquierdo</label>
+      <label class="chk"><input type="checkbox" id="tr-right"> Pie derecho</label>
+      <div class="f"><label for="ghosts">Fantasmas</label><input type="range" id="ghosts" min="0" max="12" step="1"><output id="o-ghosts"></output></div>
+      <div class="f"><label for="gap">Separación</label><input type="range" id="gap" min="0.02" max="0.2" step="0.01"><output id="o-gap"></output></div>
+      <label class="l">Línea roja
+        <select id="path"><option value="none">Sin línea</option><option value="window">Solo el último tramo</option><option value="grow">Se va dibujando</option><option value="full">Ruta completa</option></select>
+      </label>
+    </details>
+
+    <details open>
+      <summary>Textos</summary>
+      <label class="l">Título<input type="text" id="title"></label>
+      <label class="l">Subtítulo<input type="text" id="sub"></label>
+      <label class="l">Etiqueta (blanca, centro)<input type="text" id="label"></label>
+      <label class="chk"><input type="checkbox" id="anim"> Entrada animada</label>
+    </details>
+
+    <details>
+      <summary>Tus modelos 3D</summary>
+      <p class="hint">Escanea tu balón y tus tenis con Polycam, Scaniverse o Luma AI, exporta en .glb y cárgalos aquí. Se ajustan al tamaño real. Al reabrir la página hay que cargarlos otra vez.</p>
+      <div id="models"></div>
+    </details>
+
+    <details open>
+      <summary>Exportar video</summary>
+      <label class="l">Formato
+        <select id="aspect"><option value="v">Vertical 9:16 (Reels, TikTok, Shorts)</option><option value="h">Horizontal 16:9 (YouTube)</option></select>
+      </label>
+      <label class="l">Vueltas de la animación
+        <select id="loops"><option value="1">1</option><option value="2">2</option><option value="3">3</option></select>
+      </label>
+      <button id="recbtn" class="pri" style="width:100%">● Grabar video</button>
+      <p class="hint">Graba en tiempo real con la cámara y la velocidad actuales. Para cámara lenta, elige 0.5× o 0.25× antes de grabar.</p>
+    </details>
+
+    <details>
+      <summary>Proyecto</summary>
+      <div class="f"><label for="dur">Duración (s)</label><input type="number" id="dur" min="0.5" max="30" step="0.5"><span></span></div>
+      <div class="g"><button id="copy">Copiar proyecto</button><button id="reset">Cargar ejemplo</button></div>
+      <label class="l">Pegar proyecto<textarea id="paste" placeholder='{"dur":3,"tracks":{...}}'></textarea></label>
+      <button id="load" style="width:100%">Cargar proyecto pegado</button>
+      <p class="hint">El ejemplo es un step over con salida diagonal aproximado: ajústalo a tu truco. Tu trabajo se guarda solo en este navegador.</p>
+    </details>
+  </aside>
+</main>
+
+<dialog id="dlg">
+  <h2 style="font:400 26px Anton,Impact,sans-serif;margin:0 0 10px">Tu video</h2>
+  <video id="vid" controls playsinline></video>
+  <p class="hint" id="dlhint"></p>
+  <div class="g"><button id="save" class="pri">Guardar video</button><button id="close">Cerrar</button></div>
+</dialog>
+<div class="toast" id="toast"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/TransformControls.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const R=0.11, KEY='fs3d-project-v1', D2R=Math.PI/180;
+const OBJ=[{id:'ball',name:'Balón'},{id:'left',name:'Pie izquierdo'},{id:'right',name:'Pie derecho'}];
+const CAMS=[
+  {id:'side',name:'Lateral',pos:[2.6,0.6,0],look:[0,0.14,0]},
+  {id:'top',name:'Arriba (touch point)',pos:[0,2.6,0.01],look:[0,0,0]},
+  {id:'df',name:'Vista del defensa',pos:[0,0.8,2.5],look:[0,0.1,0]},
+  {id:'back',name:'Detrás',pos:[0.35,1.2,-2.1],look:[0,0.1,0]},
+  {id:'low',name:'Ras de suelo',pos:[1.1,0.14,1.4],look:[0,0.15,0]},
+  {id:'free',name:'Libre'}
+];
+const SL=[
+  {k:'x',name:'Lado (X)',min:-2,max:2,step:0.01},
+  {k:'y',name:'Altura',min:0,max:0.8,step:0.005},
+  {k:'z',name:'Adelante (Z)',min:-2,max:2.5,step:0.01},
+  {k:'yaw',name:'Giro',min:-180,max:180,step:1,rot:1},
+  {k:'pitch',name:'Punta arriba/abajo',min:-90,max:90,step:1,rot:1},
+  {k:'roll',name:'Ladeo',min:-90,max:90,step:1,rot:1}
+];
+const k=(t,p,r)=>({t,p,r:r||[0,0,0]});
+const DEMO={dur:3,
+  tracks:{
+    ball:[k(0,[0,R,0]),k(0.8,[0.04,R,0.14]),k(1.6,[0.08,R,0.24]),k(2.2,[-0.25,R,0.62]),k(3,[-0.65,R,1.15])],
+    left:[k(0,[-0.17,0,-0.12]),k(0.5,[-0.13,0.09,0.02],[10,-8,0]),k(0.8,[0.0,0.24,0.12],[30,-10,-15]),k(1.1,[0.22,0.11,0.16],[45,0,-20]),k(1.4,[0.26,0,0.02],[20,0,0]),k(1.9,[0.03,0.06,0.2],[-30,0,10]),k(2.2,[-0.18,0.05,0.5],[-35,0,0]),k(3,[-0.45,0,0.9],[-20,0,0])],
+    right:[k(0,[0.16,0,-0.16]),k(1.2,[0.15,0,-0.1]),k(1.6,[0.16,0.16,0.1],[-25,-10,15]),k(2.0,[-0.05,0.06,0.36],[-40,0,0]),k(2.6,[-0.3,0,0.72],[-25,0,0]),k(3,[-0.3,0.04,0.98],[-15,0,0])]
+  },
+  title:'Dragon Step Over',sub:'@freestyle',label:'Step over',anim:true,
+  cam:'side',spin:false,follow:true,trail:{ball:true,left:true,right:false},ghosts:6,gap:0.06,path:'grow',aspect:'v',loops:1};
+const clone=o=>JSON.parse(JSON.stringify(o));
+
+let P, t=0, playing=false, sel='left', dragging=false, hist=[], recording=null, lastTs=0, rollDirty=true, rollTab=[];
+
+function start(data){
+  P=(data&&data.tracks)?data:null;
+  if(!P){try{const s=localStorage.getItem(KEY);if(s)P=JSON.parse(s)}catch(e){}}
+  if(!P||!P.tracks)P=clone(DEMO);
+  P=Object.assign(clone(DEMO),P);
+  init();
+}
+
+/* ---------- three.js scene ---------- */
+let W=720,H=1280;
+const out=$('out'), ctx=out.getContext('2d');
+let renderer,scene,cam,orbit,tc,nodes={},ghosts={},tubes={},camGoal=null;
+
+function tileTex(){
+  const c=document.createElement('canvas');c.width=c.height=256;const g=c.getContext('2d');
+  g.fillStyle='#a3a3a0';g.fillRect(0,0,256,256);
+  for(let i=0;i<5000;i++){const v=140+Math.random()*50|0;g.fillStyle=`rgba(${v},${v},${v-4},.35)`;g.fillRect(Math.random()*256,Math.random()*256,2,2)}
+  g.strokeStyle='#6c6c69';g.lineWidth=5;g.strokeRect(0,0,256,256);
+  const tx=new THREE.CanvasTexture(c);tx.wrapS=tx.wrapT=THREE.RepeatWrapping;tx.repeat.set(28,28);tx.encoding=THREE.sRGBEncoding;
+  return tx;
+}
+function makeBall(){
+  const g=new THREE.SphereGeometry(R,64,48), n=g.attributes.position.count, col=new Float32Array(n*3);
+  const p=(1+Math.sqrt(5))/2, ico=[[-1,p,0],[1,p,0],[-1,-p,0],[1,-p,0],[0,-1,p],[0,1,p],[0,-1,-p],[0,1,-p],[p,0,-1],[p,0,1],[-p,0,-1],[-p,0,1]].map(a=>new THREE.Vector3(...a).normalize());
+  const v=new THREE.Vector3();
+  for(let i=0;i<n;i++){
+    v.fromBufferAttribute(g.attributes.position,i).normalize();
+    let m=-1;for(const q of ico)m=Math.max(m,v.dot(q));
+    let c=[.95,.95,.92];
+    if(m>0.935)c=[.13,.13,.15];else if(m>0.925)c=[.85,.65,.1];else if(m<0.80&&m>0.785)c=[.75,.75,.72];
+    col.set(c,i*3);
+  }
+  g.setAttribute('color',new THREE.BufferAttribute(col,3));
+  const mesh=new THREE.Mesh(g,new THREE.MeshStandardMaterial({vertexColors:true,roughness:.55}));
+  mesh.castShadow=true;return mesh;
+}
+function makeShoe(up,sole,accent){
+  const s=new THREE.Shape();
+  s.moveTo(0,-0.135);s.bezierCurveTo(0.05,-0.135,0.045,-0.05,0.042,0);s.bezierCurveTo(0.05,0.06,0.056,0.14,0.006,0.142);
+  s.bezierCurveTo(-0.04,0.142,-0.046,0.06,-0.04,0);s.bezierCurveTo(-0.042,-0.05,-0.05,-0.135,0,-0.135);
+  const sg=new THREE.ExtrudeGeometry(s,{depth:0.018,bevelEnabled:true,bevelThickness:0.004,bevelSize:0.004,bevelSegments:2,curveSegments:24});
+  sg.rotateX(Math.PI/2);sg.translate(0,0.022,0);
+  const grp=new THREE.Group();
+  const so=new THREE.Mesh(sg,new THREE.MeshStandardMaterial({color:sole,roughness:.8}));
+  const ug=new THREE.SphereGeometry(1,32,20,0,Math.PI*2,0,Math.PI/2);
+  const u=new THREE.Mesh(ug,new THREE.MeshStandardMaterial({color:up,roughness:.6}));
+  u.scale.set(0.044,0.06,0.125);u.position.set(0,0.022,0.005);
+  const col=new THREE.Mesh(new THREE.CylinderGeometry(0.036,0.042,0.05,20),u.material);
+  col.position.set(0,0.06,-0.075);
+  const sw=new THREE.Mesh(new THREE.TorusGeometry(0.03,0.006,8,24,Math.PI),new THREE.MeshStandardMaterial({color:accent,roughness:.5}));
+  sw.rotation.y=Math.PI/2;sw.position.set(0.042,0.04,0.0);sw.scale.set(1,0.6,1);
+  grp.add(so,u,col,sw);
+  grp.traverse(m=>{if(m.isMesh){m.castShadow=true;m.receiveShadow=true}});
+  return grp;
+}
+function makeGhosts(id){
+  if(ghosts[id])scene.remove(ghosts[id]);
+  const g=new THREE.Group(), model=nodes[id].children[0];
+  for(let i=0;i<12;i++){
+    const c=model.clone(true);
+    c.traverse(m=>{if(m.isMesh){m.castShadow=false;m.material=Array.isArray(m.material)?m.material.map(x=>gm(x)):gm(m.material)}});
+    const h=new THREE.Group();h.add(c);h.visible=false;g.add(h);
+  }
+  ghosts[id]=g;scene.add(g);
+}
+function gm(x){const m=x.clone();m.transparent=true;m.depthWrite=false;m.opacity=.4;return m}
+
+function initScene(){
+  renderer=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});
+  renderer.setPixelRatio(1);renderer.setSize(W,H,false);
+  renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+  renderer.outputEncoding=THREE.sRGBEncoding;
+  scene=new THREE.Scene();scene.background=new THREE.Color(0x3c3c3f);scene.fog=new THREE.Fog(0x3c3c3f,5,13);
+  cam=new THREE.PerspectiveCamera(40,W/H,0.02,60);
+  scene.add(new THREE.HemisphereLight(0xffffff,0x55554f,0.75));
+  const sun=new THREE.DirectionalLight(0xffffff,0.95);sun.position.set(1.5,4,2);sun.castShadow=true;
+  sun.shadow.mapSize.set(2048,2048);Object.assign(sun.shadow.camera,{left:-2.5,right:2.5,top:2.5,bottom:-2.5,near:0.5,far:10});sun.shadow.bias=-0.0005;
+  scene.add(sun);
+  const floor=new THREE.Mesh(new THREE.PlaneGeometry(14,14),new THREE.MeshStandardMaterial({map:tileTex(),roughness:.95}));
+  floor.rotation.x=-Math.PI/2;floor.receiveShadow=true;scene.add(floor);
+  const mk={ball:makeBall(),left:makeShoe(0xe9e6df,0xcfc8bb,0x9a9a9a),right:makeShoe(0x1d1d20,0x8a4a2a,0xe10600)};
+  for(const o of OBJ){const n=new THREE.Group();n.rotation.order='YXZ';n.add(mk[o.id]);n.userData.def=mk[o.id];scene.add(n);nodes[o.id]=n;makeGhosts(o.id)}
+  orbit=new THREE.OrbitControls(cam,out);orbit.enableDamping=true;orbit.maxPolarAngle=Math.PI*0.495;orbit.minDistance=0.3;orbit.maxDistance=8;
+  orbit.addEventListener('start',()=>{camGoal=null});
+  tc=new THREE.TransformControls(cam,out);tc.setSize(0.8);scene.add(tc);
+  tc.addEventListener('dragging-changed',e=>{dragging=e.value;orbit.enabled=!e.value;if(!e.value){commit();}else pushHist()});
+  tc.addEventListener('objectChange',()=>{if(dragging)writeFromNode()});
+}
+
+/* ---------- animation math ---------- */
+const sorted=id=>P.tracks[id].sort((a,b)=>a.t-b.t);
+function evalPos(id,tt){
+  const ks=P.tracks[id];if(!ks.length)return id==='ball'?[0,R,0]:[0,0,0];
+  if(tt<=ks[0].t)return ks[0].p.slice();if(tt>=ks[ks.length-1].t)return ks[ks.length-1].p.slice();
+  let i=0;while(i<ks.length-2&&tt>ks[i+1].t)i++;
+  const a=ks[i],b=ks[i+1],u=(tt-a.t)/Math.max(1e-6,b.t-a.t);
+  const p0=(ks[i-1]||a).p,p1=a.p,p2=b.p,p3=(ks[i+2]||b).p,u2=u*u,u3=u2*u;
+  return [0,1,2].map(j=>0.5*((2*p1[j])+(-p0[j]+p2[j])*u+(2*p0[j]-5*p1[j]+4*p2[j]-p3[j])*u2+(-p0[j]+3*p1[j]-3*p2[j]+p3[j])*u3));
+}
+function evalRot(id,tt){
+  const ks=P.tracks[id];if(!ks.length)return[0,0,0];
+  if(tt<=ks[0].t)return ks[0].r.slice();if(tt>=ks[ks.length-1].t)return ks[ks.length-1].r.slice();
+  let i=0;while(i<ks.length-2&&tt>ks[i+1].t)i++;
+  const a=ks[i],b=ks[i+1],u=(tt-a.t)/Math.max(1e-6,b.t-a.t),s=u*u*(3-2*u);
+  return a.r.map((v,j)=>v+(b.r[j]-v)*s);
+}
+function buildRoll(){
+  const N=400,q=new THREE.Quaternion(),qs=new THREE.Quaternion(),ax=new THREE.Vector3();rollTab=[q.clone()];
+  let prev=evalPos('ball',0);
+  for(let i=1;i<=N;i++){
+    const p=evalPos('ball',i/N*P.dur),dx=p[0]-prev[0],dz=p[2]-prev[2],len=Math.hypot(dx,dz);
+    if(len>1e-7){ax.set(dz,0,-dx).normalize();qs.setFromAxisAngle(ax,len/R);q.premultiply(qs)}
+    rollTab.push(q.clone());prev=p;
+  }
+  rollDirty=false;
+}
+const rollAt=tt=>rollTab[Math.max(0,Math.min(rollTab.length-1,Math.round(tt/P.dur*(rollTab.length-1))))];
+function place(obj,id,tt){
+  const p=evalPos(id,tt);obj.position.set(p[0],p[1],p[2]);
+  if(id==='ball')obj.quaternion.copy(rollAt(tt));
+  else{const r=evalRot(id,tt);obj.rotation.set(r[1]*D2R,r[0]*D2R,r[2]*D2R,'YXZ')}
+}
+
+/* ---------- keyframe editing ---------- */
+function keyAt(id,tt,create){
+  const ks=P.tracks[id];let f=ks.find(x=>Math.abs(x.t-tt)<0.017);
+  if(!f&&create){f={t:+tt.toFixed(3),p:evalPos(id,tt),r:evalRot(id,tt)};ks.push(f);sorted(id)}
+  return f;
+}
+function writeFromNode(){
+  const n=nodes[sel],f=keyAt(sel,t,true);
+  f.p=[n.position.x,Math.max(0,n.position.y),n.position.z].map(v=>+v.toFixed(4));
+  if(sel!=='ball'){n.rotation.reorder('YXZ');f.r=[n.rotation.y/D2R,n.rotation.x/D2R,n.rotation.z/D2R].map(v=>Math.round(v))}
+  rollDirty=true;syncSliders();drawTL();
+}
+function pushHist(){hist.push(JSON.stringify(P));if(hist.length>80)hist.shift()}
+function commit(){rollDirty=true;save();drawTL();syncSliders()}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(P))}catch(e){}}
+function undo(){if(!hist.length)return toast('Nada que deshacer');P=JSON.parse(hist.pop());rollDirty=true;syncAll();save()}
+
+/* ---------- UI ---------- */
+function toast(m){const e=$('toast');e.textContent=m;e.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>e.classList.remove('on'),1800)}
+function buildUI(){
+  $('objs').innerHTML=OBJ.map(o=>`<button data-o="${o.id}">${o.name}</button>`).join('');
+  $('cams').innerHTML=CAMS.map(c=>`<button data-c="${c.id}">${c.name}</button>`).join('');
+  $('sliders').innerHTML=SL.map(s=>`<div class="f" data-row="${s.k}"><label for="s-${s.k}">${s.name}</label><input type="range" id="s-${s.k}" min="${s.min}" max="${s.max}" step="${s.step}"><output id="o-${s.k}"></output></div>`).join('');
+  $('models').innerHTML=OBJ.map(o=>`<div class="l">${o.name}<div class="g"><input type="file" id="f-${o.id}" accept=".glb,.gltf" style="font-size:14px;flex:1 1 100%"><button data-rot="${o.id}">Girar 90°</button><button data-def="${o.id}">Modelo simple</button></div></div>`).join('');
+  $('rows').innerHTML=OBJ.map(o=>`<div class="row" data-r="${o.id}"><span>${o.name}</span><div class="trk" id="trk-${o.id}"></div></div>`).join('');
+}
+function syncSliders(){
+  const isBall=sel==='ball',p=evalPos(sel,t),r=evalRot(sel,t),v={x:p[0],y:p[1],z:p[2],yaw:r[0],pitch:r[1],roll:r[2]};
+  for(const s of SL){
+    const row=document.querySelector(`[data-row="${s.k}"]`);row.style.display=(isBall&&s.rot)?'none':'';
+    const el=$('s-'+s.k);if(document.activeElement!==el)el.value=v[s.k];
+    $('o-'+s.k).textContent=s.rot?Math.round(v[s.k])+'°':(v[s.k]*100).toFixed(0)+' cm';
+  }
+  document.querySelectorAll('[data-o]').forEach(b=>b.classList.toggle('on',b.dataset.o===sel));
+  document.querySelectorAll('.row').forEach(r=>r.classList.toggle('sel',r.dataset.r===sel));
+  $('mRot').disabled=isBall;if(isBall&&tc.mode==='rotate')setMode('translate');
+}
+function syncAll(){
+  $('time').max=P.dur;$('dur').value=P.dur;
+  for(const o of OBJ)$('tr-'+o.id).checked=!!P.trail[o.id];
+  $('ghosts').value=P.ghosts;$('o-ghosts').textContent=P.ghosts;$('gap').value=P.gap;$('o-gap').textContent=P.gap.toFixed(2)+' s';
+  $('path').value=P.path;$('title').value=P.title;$('sub').value=P.sub;$('label').value=P.label;$('anim').checked=P.anim;
+  $('aspect').value=P.aspect;$('loops').value=P.loops;$('spin').checked=P.spin;$('follow').checked=P.follow;
+  setAspect(P.aspect);setCam(P.cam,true);syncSliders();drawTL();ruler();
+}
+function ruler(){
+  const n=Math.min(12,Math.ceil(P.dur));let h='';
+  for(let i=0;i<=n;i++){const s=i*P.dur/n;h+=`<i style="left:${s/P.dur*100}%">${+s.toFixed(1)}s</i>`}
+  $('ruler').innerHTML=h;
+}
+function drawTL(){
+  for(const o of OBJ){
+    const ks=P.tracks[o.id];
+    $('trk-'+o.id).innerHTML=ks.map((x,i)=>`<button class="k${Math.abs(x.t-t)<0.017&&o.id===sel?' cur':''}" data-k="${o.id}" data-i="${i}" style="left:${x.t/P.dur*100}%" aria-label="Keyframe ${x.t.toFixed(2)} s"></button>`).join('')+`<div class="ph" style="left:${t/P.dur*100}%"></div>`;
+  }
+}
+function setTime(v,fromInput){
+  t=Math.max(0,Math.min(P.dur,v));
+  if(!fromInput)$('time').value=t;
+  $('tcode').textContent=t.toFixed(2)+' s';
+  for(const o of OBJ){const ph=$('trk-'+o.id).querySelector('.ph');if(ph)ph.style.left=(t/P.dur*100)+'%'}
+}
+function select(id){sel=id;tc.attach(nodes[id]);syncSliders();drawTL()}
+function setMode(m){tc.setMode(m);$('mMove').classList.toggle('on',m==='translate');$('mRot').classList.toggle('on',m==='rotate')}
+function setCam(id,instant){
+  P.cam=id;document.querySelectorAll('[data-c]').forEach(b=>b.classList.toggle('on',b.dataset.c===id));
+  const c=CAMS.find(x=>x.id===id);if(!c||!c.pos){camGoal=null;return}
+  const a=anchor();camGoal={pos:new THREE.Vector3(...c.pos).add(a),look:new THREE.Vector3(...c.look).add(a)};
+  if(instant){cam.position.copy(camGoal.pos);orbit.target.copy(camGoal.look);camGoal=null}
+}
+function anchor(){if(!P.follow)return new THREE.Vector3(0,0,0.4);const p=evalPos('ball',t);return new THREE.Vector3(p[0],0,p[2])}
+let lastAnchor=null;
+function setAspect(a){
+  P.aspect=a;W=a==='h'?1280:720;H=a==='h'?720:1280;out.width=W;out.height=H;
+  renderer.setSize(W,H,false);cam.aspect=W/H;cam.fov=a==='h'?32:42;cam.updateProjectionMatrix();
+  $('view').classList.toggle('h',a==='h');
+}
+function togglePlay(force){
+  playing=force!==undefined?force:!playing;
+  if(playing&&t>=P.dur-1e-3)setTime(0);
+  $('play').textContent=playing?'❚❚ Pausa':'▶ Reproducir';
+  if(!playing){syncSliders();drawTL()}
+}
+function jumpKey(dir){
+  const ks=P.tracks[sel].map(x=>x.t);const c=dir>0?ks.find(x=>x>t+0.017):[...ks].reverse().find(x=>x<t-0.017);
+  if(c!==undefined){togglePlay(false);setTime(c);syncSliders();drawTL()}
+}
+
+function bind(){
+  $('play').onclick=()=>togglePlay();
+  $('time').oninput=e=>{togglePlay(false);setTime(+e.target.value,true);syncSliders()};
+  $('time').onchange=()=>drawTL();
+  $('addk').onclick=()=>{pushHist();keyAt(sel,t,true);commit();toast('Keyframe guardado en '+t.toFixed(2)+' s')};
+  $('delk').onclick=()=>{const ks=P.tracks[sel],f=keyAt(sel,t);if(!f)return toast('No hay keyframe aquí');pushHist();ks.splice(ks.indexOf(f),1);commit()};
+  $('prevk').onclick=()=>jumpKey(-1);$('nextk').onclick=()=>jumpKey(1);
+  $('undo').onclick=undo;
+  $('objs').onclick=e=>{const b=e.target.closest('[data-o]');if(b)select(b.dataset.o)};
+  $('cams').onclick=e=>{const b=e.target.closest('[data-c]');if(b){setCam(b.dataset.c);save()}};
+  $('mMove').onclick=()=>setMode('translate');$('mRot').onclick=()=>setMode('rotate');
+  $('mHide').onclick=()=>{tc.visible=!tc.visible;tc.enabled=tc.visible;$('mHide').classList.toggle('on',!tc.visible)};
+  for(const s of SL){
+    const el=$('s-'+s.k);
+    el.addEventListener('pointerdown',pushHist);el.addEventListener('keydown',e=>{if(!e.repeat&&e.key.startsWith('Arrow'))pushHist()});
+    el.oninput=()=>{togglePlay(false);const f=keyAt(sel,t,true),v=+el.value,idx={x:0,y:1,z:2}[s.k];
+      if(s.rot)f.r[{yaw:0,pitch:1,roll:2}[s.k]]=v;else f.p[idx]=v;rollDirty=true;syncSliders()};
+    el.onchange=commit;
+  }
+  for(const o of OBJ)$('tr-'+o.id).onchange=e=>{P.trail[o.id]=e.target.checked;save()};
+  $('ghosts').oninput=e=>{P.ghosts=+e.target.value;$('o-ghosts').textContent=P.ghosts;save()};
+  $('gap').oninput=e=>{P.gap=+e.target.value;$('o-gap').textContent=P.gap.toFixed(2)+' s';save()};
+  $('path').onchange=e=>{P.path=e.target.value;save()};
+  for(const f of['title','sub','label'])$(f).oninput=e=>{P[f]=e.target.value;save()};
+  $('anim').onchange=e=>{P.anim=e.target.checked;save()};
+  $('spin').onchange=e=>{P.spin=e.target.checked;save()};
+  $('follow').onchange=e=>{P.follow=e.target.checked;lastAnchor=null;setCam(P.cam);save()};
+  $('aspect').onchange=e=>{setAspect(e.target.value);save()};
+  $('loops').onchange=e=>{P.loops=+e.target.value;save()};
+  $('dur').onchange=e=>{const v=Math.max(0.5,Math.min(30,+e.target.value||3));pushHist();P.dur=v;setTime(Math.min(t,v));commit();syncAll()};
+  $('copy').onclick=async()=>{try{await navigator.clipboard.writeText(JSON.stringify(P));toast('Proyecto copiado')}catch(e){$('paste').value=JSON.stringify(P);toast('Cópialo del cuadro de texto')}};
+  $('reset').onclick=()=>{pushHist();P=clone(DEMO);rollDirty=true;setTime(0);syncAll();save();toast('Ejemplo cargado (puedes deshacer)')};
+  $('load').onclick=()=>{try{const d=JSON.parse($('paste').value);if(!d.tracks)throw 0;pushHist();P=Object.assign(clone(DEMO),d);rollDirty=true;setTime(0);syncAll();save();toast('Proyecto cargado')}catch(e){toast('Ese texto no es un proyecto válido')}};
+  $('recbtn').onclick=startRec;
+  $('close').onclick=()=>$('dlg').close();
+
+  // timeline: click to seek, drag keyframes
+  $('rows').addEventListener('pointerdown',e=>{
+    const kb=e.target.closest('[data-k]'),row=e.target.closest('[data-r]');if(!row)return;
+    if(e.target.tagName==='SPAN'){select(row.dataset.r);return}
+    const trk=row.querySelector('.trk'),rect=trk.getBoundingClientRect(),tt=x=>Math.max(0,Math.min(P.dur,(x-rect.left)/rect.width*P.dur));
+    togglePlay(false);
+    if(kb){
+      const id=kb.dataset.k,key=P.tracks[id][+kb.dataset.i];select(id);setTime(key.t);syncSliders();drawTL();
+      pushHist();let moved=false;
+      const mv=ev=>{moved=true;key.t=+tt(ev.clientX).toFixed(3);sorted(id);setTime(key.t);drawTL();syncSliders()};
+      const up=()=>{removeEventListener('pointermove',mv);removeEventListener('pointerup',up);if(moved)commit();else hist.pop()};
+      addEventListener('pointermove',mv);addEventListener('pointerup',up);
+    }else{
+      if(row.dataset.r!==sel)select(row.dataset.r);
+      setTime(tt(e.clientX));syncSliders();
+      const mv=ev=>{setTime(tt(ev.clientX));syncSliders()};
+      const up=()=>{removeEventListener('pointermove',mv);removeEventListener('pointerup',up);drawTL()};
+      addEventListener('pointermove',mv);addEventListener('pointerup',up);
+    }
+  });
+  // models
+  $('models').addEventListener('change',e=>{
+    const id=e.target.id.startsWith('f-')&&e.target.id.slice(2),file=e.target.files&&e.target.files[0];if(!id||!file)return;
+    file.arrayBuffer().then(buf=>new THREE.GLTFLoader().parse(buf,'',g=>setModel(id,fitModel(g.scene,id)),err=>toast('No se pudo leer el modelo'))).catch(()=>toast('No se pudo leer el archivo'));
+  });
+  $('models').addEventListener('click',e=>{
+    const r=e.target.closest('[data-rot]'),d=e.target.closest('[data-def]');
+    if(r){const m=nodes[r.dataset.rot].children[0];m.rotation.y+=Math.PI/2;makeGhosts(r.dataset.rot)}
+    if(d)setModel(d.dataset.def,nodes[d.dataset.def].userData.def);
+  });
+  addEventListener('keydown',e=>{
+    if(e.target.matches('input[type=text],input[type=number],textarea,select'))return;
+    if(e.code==='Space'){e.preventDefault();togglePlay()}
+    else if(e.key==='k'||e.key==='K')$('addk').click();
+    else if(e.key==='Delete'||e.key==='Backspace'){if(!e.target.matches('input'))$('delk').click()}
+    else if((e.ctrlKey||e.metaKey)&&e.key==='z'){e.preventDefault();undo()}
+    else if(e.key==='ArrowRight'&&!e.target.matches('input')){togglePlay(false);setTime(t+1/30);syncSliders();drawTL()}
+    else if(e.key==='ArrowLeft'&&!e.target.matches('input')){togglePlay(false);setTime(t-1/30);syncSliders();drawTL()}
+  });
+}
+function fitModel(root,id){
+  const box=new THREE.Box3().setFromObject(root),size=box.getSize(new THREE.Vector3()),ctr=box.getCenter(new THREE.Vector3());
+  const target=id==='ball'?2*R:0.28,s=target/Math.max(size.x,size.y,size.z);
+  root.position.sub(ctr);const inner=new THREE.Group();inner.add(root);
+  const wrap=new THREE.Group();wrap.add(inner);inner.scale.setScalar(s);
+  if(id!=='ball')inner.position.y=size.y*s/2;
+  wrap.traverse(m=>{if(m.isMesh){m.castShadow=true;m.receiveShadow=true}});
+  return wrap;
+}
+function setModel(id,m){const n=nodes[id];n.remove(n.children[0]);n.add(m);makeGhosts(id);toast('Modelo listo')}
+
+/* ---------- overlay text ---------- */
+function text(str,x,y,size,fill,stroke){
+  ctx.font=`${size}px Anton, Impact, sans-serif`;
+  let s=size;while(ctx.measureText(str).width>W*0.92&&s>12){s-=2;ctx.font=`${s}px Anton, Impact, sans-serif`}
+  ctx.lineJoin='round';ctx.textAlign='center';ctx.textBaseline='top';
+  if(stroke){ctx.lineWidth=s*0.16;ctx.strokeStyle=stroke;ctx.strokeText(str,x,y)}
+  ctx.fillStyle=fill;ctx.fillText(str,x,y);return s;
+}
+function overlay(){
+  const a=P.anim?Math.min(1,t/0.35):1,sz=(P.aspect==='h'?H*0.11:W*0.11);
+  ctx.save();ctx.globalAlpha=a;const dy=(1-a)*-30;
+  let y=H*0.05+dy;
+  if(P.title){const s=text(P.title,W/2,y,sz,'#e10600','#000');y+=s*1.25}
+  if(P.sub){const s=text(P.sub,W/2,y,sz*0.72,'#e10600','#000');y+=s*1.3}
+  if(P.label){ctx.shadowColor='rgba(0,0,0,.6)';ctx.shadowBlur=8;text(P.label,W/2,y+sz*0.25,sz*0.6,'#fff',null)}
+  ctx.restore();
+}
+
+/* ---------- trails ---------- */
+function updateTrails(){
+  for(const o of OBJ){
+    const g=ghosts[o.id],on=P.trail[o.id];
+    g.children.forEach((h,i)=>{
+      const tt=t-(i+1)*P.gap,vis=on&&i<P.ghosts&&tt>=0;h.visible=vis;if(!vis)return;
+      place(h,o.id,tt);const op=0.42*(1-i/(P.ghosts+1));
+      h.traverse(m=>{if(m.isMesh)(Array.isArray(m.material)?m.material:[m.material]).forEach(x=>x.opacity=op)});
+    });
+    if(tubes[o.id]){scene.remove(tubes[o.id]);tubes[o.id].geometry.dispose();tubes[o.id]=null}
+    if(!on||P.path==='none')continue;
+    const t0=P.path==='window'?Math.max(0,t-0.5):0,t1=P.path==='full'?P.dur:t;if(t1-t0<0.02)continue;
+    const pts=[];for(let i=0;i<=60;i++){const p=evalPos(o.id,t0+(t1-t0)*i/60);pts.push(new THREE.Vector3(p[0],p[1]+(o.id==='ball'?0:0.035),p[2]))}
+    const geo=new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts),80,o.id==='ball'?0.012:0.008,8,false);
+    tubes[o.id]=new THREE.Mesh(geo,tubeMat);scene.add(tubes[o.id]);
+  }
+}
+let tubeMat;
+
+/* ---------- recording ---------- */
+let lastBlob=null,lastExt='webm',dl=null;
+function startRec(){
+  if(recording)return;
+  if(!window.MediaRecorder||!out.captureStream)return toast('Este navegador no puede grabar video');
+  const types=['video/mp4;codecs=avc1','video/mp4','video/webm;codecs=vp9','video/webm'];
+  const mime=types.find(x=>MediaRecorder.isTypeSupported(x))||'';
+  lastExt=mime.includes('mp4')?'mp4':'webm';
+  const rec=new MediaRecorder(out.captureStream(30),mime?{mimeType:mime,videoBitsPerSecond:8e6}:{});
+  const chunks=[];rec.ondataavailable=e=>e.data.size&&chunks.push(e.data);
+  rec.onstop=()=>{lastBlob=new Blob(chunks,{type:mime||'video/webm'});showVideo()};
+  const tcWas=tc.visible;tc.visible=false;
+  recording={rec,loops:P.loops,tcWas};setTime(0);togglePlay(true);
+  $('rec').classList.add('on');$('recbtn').disabled=true;rec.start(250);
+}
+function stopRec(){
+  const r=recording;recording=null;tc.visible=r.tcWas;$('rec').classList.remove('on');$('recbtn').disabled=false;
+  togglePlay(false);setTimeout(()=>r.rec.stop(),150);
+}
+function showVideo(){
+  const v=$('vid');if(v.src)URL.revokeObjectURL(v.src);v.src=URL.createObjectURL(lastBlob);
+  $('save').hidden=!dl;
+  $('dlhint').textContent=dl?`Archivo .${lastExt}. Si tu editor no abre .webm, súbelo a CapCut o conviértelo a MP4.`:'Para guardarlo, mantén presionado o haz clic derecho en el video y elige "Guardar video".';
+  $('dlg').showModal();
+}
+$('save').onclick=async()=>{
+  if(!dl||!lastBlob)return;
+  try{await dl.save({filename:'animacion-freestyle.'+lastExt,data:lastBlob});toast('Video guardado')}
+  catch(e){toast('No se guardó el video')}
+};
+
+/* ---------- loop ---------- */
+const tmpV=new THREE.Vector3();
+function frame(ts){
+  const dt=Math.min(0.1,(ts-(lastTs||ts))/1000);lastTs=ts;
+  if(rollDirty)buildRoll();
+  if(playing){
+    let nt=t+dt*(+$('speed').value);
+    if(nt>=P.dur){
+      if(recording){if(--recording.loops>0)nt=0;else{setTime(P.dur);stopRec();nt=P.dur}}
+      else nt=0;
+    }
+    if(playing)setTime(nt);
+  }
+  for(const o of OBJ)if(!(dragging&&o.id===sel))place(nodes[o.id],o.id,t);
+  updateTrails();
+  const an=anchor();
+  if(P.follow&&lastAnchor){const d=an.clone().sub(lastAnchor);cam.position.add(d);orbit.target.add(d);if(camGoal){camGoal.pos.add(d);camGoal.look.add(d)}}
+  lastAnchor=an;
+  if(camGoal){cam.position.lerp(camGoal.pos,0.12);orbit.target.lerp(camGoal.look,0.12);if(cam.position.distanceTo(camGoal.pos)<0.002)camGoal=null}
+  orbit.autoRotate=P.spin;orbit.autoRotateSpeed=1.5;orbit.update();
+  renderer.render(scene,cam);
+  ctx.drawImage(renderer.domElement,0,0,W,H);
+  overlay();
+  requestAnimationFrame(frame);
+}
+
+function init(){
+  initScene();
+  tubeMat=new THREE.MeshBasicMaterial({color:0xe10600,transparent:true,opacity:.85});
+  buildUI();bind();select(sel);setMode('translate');syncAll();setTime(0);
+  window.claude?.hot?.snapshot?.(()=>P);
+  setInterval(save,4000);
+  requestAnimationFrame(frame);
+  window.claude?.use?.('downloads').then(d=>{dl=d}).catch(()=>{});
+}
+
+if(!window.THREE){document.querySelector('header p').textContent='No se pudo cargar three.js. Revisa tu conexión y recarga.'}
+else{
+  const go=d=>{document.fonts?.load('40px Anton').finally(()=>start(d))||start(d)};
+  window.claude?.hot?.ready?window.claude.hot.ready(go):go(window.claude?.hot?.data??{});
+}
+}
+</script>
+</body>
+</html>
