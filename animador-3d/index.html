@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Animador 3D de freestyle</title>
-<meta name="claude:search" content="Animador 3D en el navegador para tutoriales de freestyle y trucos de fútbol: balón, dos tenis y piso de baldosas que se animan con keyframes en una línea de tiempo. Tiene cámaras lateral, desde arriba y vista del defensa, estela de la trayectoria, títulos rojos con contorno y grabación de video vertical u horizontal. Se parece a un editor de animación tipo Blender simplificado, para explicar un truco.">
+<meta name="claude:search" content="Animador 3D en el navegador para tutoriales de freestyle y trucos de fútbol: balón, dos tenis y piso de baldosas que se animan con keyframes en una línea de tiempo. Trae trucos de ejemplo como la vuelta al mundo (ATW) y el step over, cámaras frontal, lateral, desde arriba y vista del defensa, estela de la trayectoria, títulos rojos con contorno y grabación de video vertical u horizontal. Se parece a un editor de animación tipo Blender simplificado, para explicar un truco.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Anton&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -163,10 +163,14 @@ dialog video{width:100%;max-height:60vh;background:#000;border-radius:8px}
     <details>
       <summary>Proyecto</summary>
       <div class="f"><label for="dur">Duración (s)</label><input type="number" id="dur" min="0.5" max="30" step="0.5"><span></span></div>
-      <div class="g"><button id="copy">Copiar proyecto</button><button id="reset">Cargar ejemplo</button></div>
+      <div class="g"><button id="copy">Copiar proyecto</button></div>
+      <label class="l">Trucos de ejemplo
+        <select id="preset"><option value="atw">Vuelta al mundo por fuera (ATW)</option><option value="dragon">Dragon step over</option></select>
+      </label>
+      <button id="reset" style="width:100%">Cargar truco de ejemplo</button>
       <label class="l">Pegar proyecto<textarea id="paste" placeholder='{"dur":3,"tracks":{...}}'></textarea></label>
       <button id="load" style="width:100%">Cargar proyecto pegado</button>
-      <p class="hint">El ejemplo es un step over con salida diagonal aproximado: ajústalo a tu truco. Tu trabajo se guarda solo en este navegador.</p>
+      <p class="hint">La vuelta al mundo está calcada de tus fotos; el Dragon step over es aproximado. Tu trabajo se guarda solo en este navegador.</p>
     </details>
   </aside>
 </main>
@@ -186,11 +190,12 @@ dialog video{width:100%;max-height:60vh;background:#000;border-radius:8px}
 <script>
 {
 const $=id=>document.getElementById(id);
-const R=0.11, KEY='fs3d-project-v1', D2R=Math.PI/180;
+const R=0.11, KEY='fs3d-project-v2', D2R=Math.PI/180;
 const OBJ=[{id:'ball',name:'Balón'},{id:'left',name:'Pie izquierdo'},{id:'right',name:'Pie derecho'}];
 const CAMS=[
   {id:'side',name:'Lateral',pos:[2.6,0.6,0],look:[0,0.14,0]},
   {id:'top',name:'Arriba (touch point)',pos:[0,2.6,0.01],look:[0,0,0]},
+  {id:'front',name:'Frente (como tu video)',pos:[0,0.35,3.3],look:[0,0.7,0]},
   {id:'df',name:'Vista del defensa',pos:[0,0.8,2.5],look:[0,0.1,0]},
   {id:'back',name:'Detrás',pos:[0.35,1.2,-2.1],look:[0,0.1,0]},
   {id:'low',name:'Ras de suelo',pos:[1.1,0.14,1.4],look:[0,0.15,0]},
@@ -213,6 +218,27 @@ const DEMO={dur:3,
   },
   title:'Dragon Step Over',sub:'@freestyle',label:'Step over',anim:true,
   cam:'side',spin:false,follow:true,trail:{ball:true,left:true,right:false},ghosts:6,gap:0.06,path:'grow',aspect:'v',loops:1};
+/* Vuelta al mundo por fuera (ATW), calcada de 6 fotos de cámara frontal baja.
+   Balón en parábola real (g = 9.8 m/s²); el pie izquierdo rodea el balón: adentro → arriba → afuera → abajo. */
+const ATW=(()=>{
+  const Z=0.22,ct=[0.25,0.99,1.55,2.15];
+  const seg=[[0,0.25,0,0.5],[0.25,0.99,0.62,0.87],[0.99,1.55,1.27,0.584],[1.55,2.2,1.85,0.641]];
+  const y=t=>{const s=seg.find(a=>t<=a[1]+1e-6)||seg[3];return Math.max(R,s[3]-4.9*(t-s[2])**2)};
+  const x=t=>+(-0.02+0.14*Math.min(1,t/0.99)).toFixed(3);
+  const ts=[...ct];for(let t=0;t<=2.151;t+=0.05)if(!ts.some(c=>Math.abs(c-t)<0.02))ts.push(+t.toFixed(2));
+  const ball=ts.sort((a,b)=>a-b).map(t=>k(t,[x(t),+y(t).toFixed(3),Z]));
+  const left=[
+    k(0,[0.03,0,0.1]),k(0.18,[0.04,0.03,0.13],[0,-10,0]),k(0.25,[0.04,0,0.14],[0,-15,0]),
+    k(0.33,[0.02,0.12,0.14],[-10,-10,10]),k(0.42,[-0.2,0.44,0.12],[-35,-20,25]),k(0.49,[-0.17,0.8,0.16],[-20,-45,15]),
+    k(0.56,[0.09,1.12,0.2],[0,-75,0]),k(0.63,[0.3,0.88,0.18],[25,-50,-20]),k(0.7,[0.36,0.6,0.15],[30,-30,-30]),
+    k(0.82,[0.24,0.28,0.15],[15,-15,-10]),k(0.92,[0.14,0.06,0.14],[0,-12,0]),k(0.99,[0.12,0,0.14],[0,-15,0]),
+    k(1.08,[0.12,0.1,0.14],[0,-10,0]),k(1.3,[0.12,0,0.06]),k(1.47,[0.12,0.03,0.12],[0,-10,0]),k(1.55,[0.12,0,0.14],[0,-15,0]),
+    k(1.64,[0.12,0.1,0.14],[0,-10,0]),k(1.9,[0.12,0,0.06]),k(2.07,[0.12,0.03,0.12],[0,-10,0]),k(2.15,[0.12,0,0.14],[0,-15,0])];
+  const right=[k(0,[-0.07,0,0],[-8,0,0]),k(2.2,[-0.07,0,0],[-8,0,0])];
+  return {dur:2.2,tracks:{ball,left,right},title:'Vuelta al mundo',sub:'Afuera · ATW',label:'',anim:true,
+    cam:'front',spin:false,follow:false,trail:{ball:true,left:true,right:false},ghosts:7,gap:0.04,path:'grow',aspect:'h',loops:1};
+})();
+const PRESETS={atw:ATW,dragon:DEMO};
 const clone=o=>JSON.parse(JSON.stringify(o));
 
 let P, t=0, playing=false, sel='left', dragging=false, hist=[], recording=null, lastTs=0, rollDirty=true, rollTab=[];
@@ -220,7 +246,7 @@ let P, t=0, playing=false, sel='left', dragging=false, hist=[], recording=null, 
 function start(data){
   P=(data&&data.tracks)?data:null;
   if(!P){try{const s=localStorage.getItem(KEY);if(s)P=JSON.parse(s)}catch(e){}}
-  if(!P||!P.tracks)P=clone(DEMO);
+  if(!P||!P.tracks)P=clone(ATW);
   P=Object.assign(clone(DEMO),P);
   init();
 }
@@ -459,7 +485,7 @@ function bind(){
   $('loops').onchange=e=>{P.loops=+e.target.value;save()};
   $('dur').onchange=e=>{const v=Math.max(0.5,Math.min(30,+e.target.value||3));pushHist();P.dur=v;setTime(Math.min(t,v));commit();syncAll()};
   $('copy').onclick=async()=>{try{await navigator.clipboard.writeText(JSON.stringify(P));toast('Proyecto copiado')}catch(e){$('paste').value=JSON.stringify(P);toast('Cópialo del cuadro de texto')}};
-  $('reset').onclick=()=>{pushHist();P=clone(DEMO);rollDirty=true;setTime(0);syncAll();save();toast('Ejemplo cargado (puedes deshacer)')};
+  $('reset').onclick=()=>{pushHist();P=clone(PRESETS[$('preset').value]);rollDirty=true;lastAnchor=null;setTime(0);syncAll();save();toast('Truco cargado (puedes deshacer)')};
   $('load').onclick=()=>{try{const d=JSON.parse($('paste').value);if(!d.tracks)throw 0;pushHist();P=Object.assign(clone(DEMO),d);rollDirty=true;setTime(0);syncAll();save();toast('Proyecto cargado')}catch(e){toast('Ese texto no es un proyecto válido')}};
   $('recbtn').onclick=startRec;
   $('close').onclick=()=>$('dlg').close();
@@ -524,7 +550,7 @@ function text(str,x,y,size,fill,stroke){
   ctx.fillStyle=fill;ctx.fillText(str,x,y);return s;
 }
 function overlay(){
-  const a=P.anim?Math.min(1,t/0.35):1,sz=(P.aspect==='h'?H*0.11:W*0.11);
+  const a=P.anim?Math.min(1,t/0.35):1,sz=(P.aspect==='h'?H*0.09:W*0.11);
   ctx.save();ctx.globalAlpha=a;const dy=(1-a)*-30;
   let y=H*0.05+dy;
   if(P.title){const s=text(P.title,W/2,y,sz,'#e10600','#000');y+=s*1.25}
