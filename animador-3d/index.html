@@ -251,7 +251,8 @@ const atw=inside=>{
   const Z=0.43,C=0.23,TJ=0.5,AIR=0.5,FY=C-R-0.08,FZ=Z-0.09;
   const BR=-0.06,BL=0.05,c=[0.3];for(let i=1;i<8;i++)c.push(+(c[i-1]+(i===4?AIR:TJ)).toFixed(2));
   const K0=c[3],K1=c[4],dur=+(c[7]+0.3).toFixed(2);
-  const ct=[[c[0],'left',BL],[c[1],'right',BR],[c[2],'left',BL],[K0,'right',BR],[K1,'right',BR],[c[5],'left',BL],[c[6],'right',BR],[c[7],'left',BL]];
+  const BA=-0.2;// la vuelta se hace con el balón un poco hacia el lado derecho, lejos de la pierna de apoyo
+  const ct=[[c[0],'left',BL],[c[1],'right',BR],[c[2],'left',BL],[K0,'right',BA],[K1,'right',BA],[c[5],'left',BL],[c[6],'right',BR],[c[7],'left',BL]];
   const T=ct.map(q=>q[0]),tp=[T[0]-TJ,...T,T[T.length-1]+TJ];
   const y=t=>{let i=0;while(i<tp.length-2&&t>tp[i+1])i++;return C+4.9*(t-tp[i])*(tp[i+1]-t)};
   const x=t=>{if(t<=T[0])return ct[0][2];let i=0;while(i<T.length-1&&t>T[i+1])i++;if(i>=T.length-1)return ct[i][2];
@@ -267,14 +268,15 @@ const atw=inside=>{
     ...(noAfter?[]:[k(+(tc+0.05).toFixed(2),[bx,+(FY+0.02).toFixed(3),FZ-0.01],[0,-5,0]),k(+(tc+0.15).toFixed(2),[mid(id,bx),FY*0.5,0.1],[0,2,0]),k(+(tc+0.28).toFixed(2),...rest[id])])];
   const s=inside?-1:1;
   // [tiempo desde la patada, x relativo al balón, altura, z, [giro, punta, ladeo]]
+  // punta y giro del pie dentro de lo que permite un tobillo real respecto a la espinilla
   const loop=[
-    [0.04,0.13*s,0.1,0.15,[6*s,20,8*s]],
-    [0.09,0.23*s,0.3,0.2,[12*s,40,20*s]],
-    [0.14,0.19*s,0.52,0.27,[5*s,30,15*s]],
-    [0.2,0.02*s,0.64,0.33,[-20*s,25,0]],
-    [0.26,-0.19*s,0.55,0.3,[-35*s,40,-20*s]],
-    [0.33,-0.26*s,0.32,0.24,[-30*s,50,-20*s]],
-    [0.41,-0.2*s,0.12,0.16,[-10*s,15,-5*s]]];
+    [0.04,0.13*s,0.1,0.15,[6*s,15,6*s]],
+    [0.09,0.23*s,0.3,0.2,[10*s,25,12*s]],
+    [0.14,0.19*s,0.52,0.27,[5*s,20,10*s]],
+    [0.2,0.02*s,0.64,0.33,[-12*s,20,0]],
+    [0.26,-0.19*s,0.6,0.3,[-20*s,25,-10*s]],
+    [0.33,-0.26*s,0.32,0.24,[-18*s,25,-10*s]],
+    [0.41,-0.2*s,0.12,0.16,[-8*s,10,-4*s]]].map(([dt,dx,h,z,r])=>[dt,dx>0?dx*0.78:dx,h,z,[r[0]*(inside?0.4:1),r[1],r[2]]]); // del lado de la otra pierna, más cerrado
   const tr={left:[k(0,...rest.left)],right:[k(0,...rest.right)]};
   for(const [tc,id,bx] of ct){
     if(tc===K0)tr.right.push(...soft('right',tc,bx,true),...loop.map(([dt,dx,h,z,r])=>k(+(tc+dt).toFixed(2),[+(bx+dx).toFixed(3),h,+(z+Z-0.22).toFixed(3)],r)));
@@ -712,9 +714,19 @@ function updateLegs(){
     const K=base.clone().addScaledVector(_p,r);
     const kf=K.clone().sub(base).normalize();
     L.knee.position.copy(K).addScaledVector(kf,0.012);
+    clampAnkle(nodes[id],a,K);
     bone(L.thigh,H,K,kf);bone(L.short,H,K,kf,0.5);bone(L.shin,K,a,F[id]);
   }
   placeBody(cx,py,cz,A);
+}
+/* El tobillo no se puede doblar más que uno real: punta abajo hasta 50°, arriba hasta 20°, de lado 22°.
+   Si un cuadro clave pide más, el zapato gira lo justo alrededor del tobillo (el tobillo no se mueve). */
+function clampAnkle(n,a,K){
+  const sl=K.clone().sub(a).normalize().applyQuaternion(n.quaternion.clone().invert());if(sl.y<0.05)return;
+  const dor=Math.atan2(sl.z,sl.y),lat=Math.atan2(sl.x,sl.y),c=(v,lo,hi)=>Math.max(lo*D2R,Math.min(hi*D2R,v));
+  const d2=c(dor,-50,20),l2=c(lat,-22,22);if(d2===dor&&l2===lat)return;
+  n.quaternion.multiply(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(Math.tan(l2),1,Math.tan(d2)).normalize(),sl));
+  n.position.copy(a).sub(ANK.clone().applyQuaternion(n.quaternion));
 }
 /* Torso y brazos: el torso se inclina un poco atrás y hacia el pie de apoyo cuando una rodilla sube;
    el brazo del lado contrario a la pierna que hace el truco se abre para equilibrar. */
